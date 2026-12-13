@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тест баннера в VS Code</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.js"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background-color: #f3f4f6;
+    }
+    .test-trigger-btn {
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+      background-color: #16a34a;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <template id="promo-banner-template">
+    <style>
+      /* Регистрируем анимируемый угол поворота для бегущего неонового штриха-гида */
+      @property --pm-angle {
+        syntax: "<angle>";
+        initial-value: 0deg;
+        inherits: false;
+      }
+      /* ================= НЕЗАВИСИМЫЙ ПОЛНОЭКРАННЫЙ ОВЕРЛЕЙ ================= */
+      .pm-overlay {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        background: rgba(17, 24, 39, 0.58);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        padding: 14px 12px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        opacity: 0;
+        transition: opacity 0.25s ease;
+      }
+      .pm-overlay.is-visible {
+        opacity: 1;
+      }
+      /* Плавное движение карточки  */
+      .pm-root {
+        position: relative;
+        width: 100%;
+        max-width: 440px;
+        margin: auto 0;
+        background: #e7ebf0;
+        border-radius: 26px;
+        padding: 16px;
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35),
+          inset 0 1px 1px rgba(255, 255, 255, 0.8);
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+        color: #1f2937;
+        box-sizing: border-box;
+        user-select: none;
+        flex-shrink: 0;
+      }
+      .pm-close {
+        position: absolute;
+        top: 18px;
+        right: 16px;
+        width: 34px;
+        height: 34px;
+        border: none;
+        background: #e7ebf0;
+        box-shadow: 4px 4px 8px rgba(163, 177, 198, 0.55),
+          -4px -4px 8px rgba(255, 255, 255, 0.9);
+        color: #6b7280;
+        font-size: 20px;
+        line-height: 1;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+        border-radius: 50%;
+        transition: box-shadow 0.15s ease, color 0.15s ease;
+        z-index: 10;
+      }
+      .pm-close:hover {
+        color: #111827;
+        box-shadow: inset 3px 3px 6px rgba(163, 177, 198, 0.55),
+          inset -3px -3px 6px rgba(255, 255, 255, 0.9);
+      }
+      .pm-root.is-expanded .pm-close {
+        display: flex;
+      }
+      @media (max-height: 680px) {
+        .pm-overlay {
+          align-items: flex-start;
+          padding: 8px;
+        }
+      }
+      /* ================= ЭКРАН 1 И ШАПКА ================= */
+      /* ================= Плавный подъём содержимого шапки и мягкое раскрытие .pm-body ================= */
+      .pm-hero-status {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 28px 12px 24px;
+        transition: all 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .pm-circle {
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        border: 4px solid #059639;
+        background-color: #e5e7eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        animation: pmPop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        transition: all 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .pm-check {
+        width: 42px;
+        height: 42px;
+        stroke: #059639;
+        stroke-width: 3.5;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 50;
+        stroke-dashoffset: 50;
+        animation: pmDraw 0.5s 0.15s ease forwards;
+        transition: all 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .pm-hero-title {
+        margin: 0 0 6px;
+        font-size: 22px;
+        font-weight: 800;
+        color: #059639;
+        text-align: center;
+      }
+      .pm-hero-sub {
+        margin: 0;
+        font-size: 15px;
+        color: #374151;
+        text-align: center;
+      }
+      /* ЭКРАН 2: Капсула укорочена справа на 38px под крестик */
+      /* ЭКРАН 2: Капсула укорочена справа на 38px под крестик */
+      .pm-root.is-expanded .pm-hero-status {
+        flex-direction: row;
+        justify-content: flex-start;
+        width: calc(100% - 50px);
+        background-color: #e7ebf0;
+        border: none;
+        box-shadow: inset 3px 3px 6px rgba(163, 177, 198, 0.55),
+          inset -3px -3px 6px rgba(255, 255, 255, 0.9);
+        border-radius: 9999px;
+        padding: 7px 14px;
+        margin: 0 0 12px 0;
+        gap: 10px;
+        box-sizing: border-box;
+      }
+      .pm-root.is-expanded .pm-circle {
+        width: 22px;
+        height: 22px;
+        border-width: 2px;
+        margin-bottom: 0;
+        flex-shrink: 0;
+      }
+      .pm-root.is-expanded .pm-check {
+        width: 13px;
+        height: 13px;
+        stroke-width: 3;
+      }
+      .pm-root.is-expanded .pm-hero-title {
+        display: none;
+      }
+      .pm-root.is-expanded .pm-hero-sub {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: #065f46;
+        text-align: left;
+      }
+      /* ================= КОНТЕЙНЕР БАННЕРА ================= */
+      /* ================= тобы тело баннера выезжало вниз мягко после подъёма ================= */
+      .pm-body {
+        max-height: 0;
+        opacity: 0;
+        overflow: hidden;
+        transform: translateY(12px);
+        transition: max-height 1s cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 0.8s ease 0.15s,
+          transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .pm-root.is-expanded .pm-body {
+        max-height: 1400px;
+        opacity: 1;
+        transform: translateY(0);
+        padding: 0 8px 18px;
+        margin: 0 -8px;
+      }
+      /* ==========================================
+   PROMO BADGE — бейдж акции внутри карточки
+   ========================================== */
+      /* Бейдж акции */
+      .pm-badge-wrap {
+        position: static;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 0;
+        margin: 0;
+        text-align: left;
+      }
+      /* Внешний вид бейджа */
+      .pm-badge {
+        display: inline-block;
+        max-width: 100%;
+        box-sizing: border-box;
+        background-color: #ffe4e6;
+        color: #be123c;
+        font-size: clamp(9px, 1.2vw, 12px);
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 9999px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .pm-badge.is-hidden {
+        visibility: hidden;
+        opacity: 0;
+      }
+      .pm-slide-content {
+        position: absolute;
+        z-index: 4;
+        left: 60px;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        max-width: 200px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        box-sizing: border-box;
+      }
+      /* Планшет */
+      @media (max-width: 768px) {
+        .pm-slide-content {
+          max-width: 220px;
+        }
+      }
+      /* Телефон */
+      @media (max-width: 480px) {
+        .pm-slide-content {
+          max-width: 190px;
+        }
+      }
+      /* КАРТОЧКА СЛАЙДЕРА (убрано contain: strict для работы в Opera) */
+      /* КАРТОЧКА СЛАЙДЕРА (убрано contain: strict для работы в Opera) */
+      .pm-story-card {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 2 / 1;
+        height: auto;
+        border-radius: 14px;
+        overflow: hidden;
+        background-color: #e7ebf0;
+        margin-bottom: 12px;
+        box-shadow: none;
+        border: none;
+        outline: none;
+        -webkit-mask-image: -webkit-radial-gradient(white, black);
+        mask-image: radial-gradient(white, black);
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: pan-y pinch-zoom;
+        overscroll-behavior-x: contain;
+      }
+      .pm-story-card::after {
+        display: none;
+      }
+      .pm-story-media {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+        pointer-events: none;
+      }
+      video.pm-story-media {
+        object-fit: fill;
+      }
+      .pm-story-media.is-loaded {
+        opacity: 1;
+        visibility: visible;
+        z-index: 1;
+        transition: opacity 0.45s ease, visibility 0s;
+      }
+      .pm-watermark {
+        position: absolute;
+        left: 10px;
+        bottom: 10px;
+        z-index: 5;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        box-sizing: border-box;
+        padding: 2px;
+        background: rgba(15, 23, 42, 0.48);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 9px;
+        line-height: 11px;
+        font-weight: 600;
+        text-align: center;
+        text-decoration: none;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        border-radius: 10px;
+        opacity: var(--wm-opacity, 0.72);
+        transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
+      }
+      .pm-watermark.has-logo {
+        background: transparent;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        padding: 0;
+        border-radius: 0;
+      }
+      .pm-watermark-logo {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      span.pm-watermark {
+        cursor: default;
+      }
+      a.pm-watermark {
+        cursor: pointer;
+      }
+      a.pm-watermark:hover {
+        opacity: 1;
+        background: rgba(5, 150, 57, 0.9);
+        color: #ffffff;
+      }
+      a.pm-watermark.has-logo:hover {
+        background: transparent;
+        opacity: 1;
+      }
+      /* Планшеты */
+      @media (max-width: 768px) {
+        .pm-watermark {
+          width: 35px;
+          height: 35px;
+        }
+      }
+      /* Телефоны */
+      @media (max-width: 480px) {
+        .pm-watermark {
+          left: 10px !important;
+          bottom: 10px !important;
+          width: 30px;
+          height: 30px;
+          font-size: 8px;
+          line-height: 9px;
+        }
+      }
+      .pm-progress-bars {
+        display: flex;
+        gap: 6px;
+        margin: 8px 0 10px;
+      }
+      .pm-bar-track {
+        flex: 1;
+        height: 3.5px;
+        background-color: #e5e7eb;
+        border-radius: 9999px;
+        overflow: hidden;
+      }
+      .pm-bar-fill {
+        width: 0%;
+        height: 100%;
+        background-color: #059639;
+      }
+     
+      /* Текстовая группа */
+      /* Заголовок и описание */
+      .pm-slide-info {
+       position: static;
+       width: auto;
+       max-width: 200px;
+       box-sizing: border-box;
+       text-align: left;
+       margin: 0;
+      }
+      /* Заголовок */
+      .pm-slide-title {
+        margin: 0 0 4px;
+        font-size: clamp(14px, 1.7vw, 17px);
+        font-weight: 700;
+        line-height: 1.35;
+        max-height: 2.7em;
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      /* Описание */
+      .pm-slide-desc {
+        margin: 0;
+        font-size: clamp(11px, 1.35vw, 13.5px);
+        line-height: 1.4;
+        max-height: 2.8em;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      /* Планшеты */
+      @media (max-width: 768px) {
+        .pm-slide-title {
+          font-size: 15px;
+        }
+        .pm-slide-desc {
+          font-size: 12px;
+        }
+      }
+      /* Телефоны */
+      @media (max-width: 480px) {
+        .pm-slide-title {
+          font-size: 13px;
+          line-height: 1.3;
+        }
+        .pm-slide-desc {
+          font-size: 10.5px;
+          line-height: 1.3;
+        }
+        .pm-badge {
+          font-size: 9px;
+          padding: 2px 7px;
+        }
+      }
+      /* ================= ФОРМА И ЗАГОЛОВОК ДАТЫ/ВРЕМЕНИ ================= */
+      .pm-form {
+        text-align: left;
+      }
+      .pm-datetime-header {
+        margin: 12px 0 10px;
+      }
+      .pm-datetime-title {
+        margin: 0 0 2px;
+        font-size: 16px;
+        font-weight: 700;
+        color: #111827;
+      }
+      .pm-datetime-sub {
+        margin: 0;
+        font-size: 12.5px;
+        color: #6b7280;
+      }
+      .pm-label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #1f2937;
+        margin-bottom: 5px;
+      }
+      .pm-field-box {
+        position: relative;
+        margin-bottom: 12px;
+        border-radius: 14px;
+        padding: 2.5px;
+        overflow: hidden;
+      }
+      /* Эстафета: плавный бегущий штрих только вокруг первого незаполненного поля (.is-guide) */
+      .pm-field-box.is-guide::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 480px;
+        height: 480px;
+        margin-top: -240px;
+        margin-left: -240px;
+        background: conic-gradient(transparent 0deg 255deg,
+            rgba(16, 185, 129, 0.3) 285deg,
+            #059639 315deg,
+            #34d399 340deg,
+            rgba(16, 185, 129, 0.3) 352deg,
+            transparent 360deg);
+        animation: pmBorderRotate 3.2s linear infinite;
+        pointer-events: none;
+        z-index: 0;
+      }
+      @keyframes pmBorderRotate {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+      .pm-icon-left {
+        position: absolute;
+        left: 15px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #6b7280;
+        font-size: 15px;
+        line-height: 1;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+      }
+      .pm-field-box:focus-within .pm-icon-left {
+        color: #059639;
+      }
+      .pm-input {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        height: 44px;
+        padding: 0 36px 0 38px;
+        border: none;
+        border-radius: 12px;
+        font-size: 14.5px;
+        color: #1f2937;
+        background-color: #e7ebf0;
+        box-shadow: inset 4px 4px 8px rgba(163, 177, 198, 0.58),
+          inset -4px -4px 8px rgba(255, 255, 255, 0.92);
+        box-sizing: border-box;
+        outline: none;
+        appearance: none;
+        -webkit-appearance: none;
+      }
+      .pm-input:focus {
+        box-shadow: inset 2px 2px 5px rgba(163, 177, 198, 0.45),
+          inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+      }
+      /* Неактивное (серое) состояние для полей и плейсхолдера Tarix, пока ничего не выбрано */
+      .pm-input.is-placeholder,
+      .pm-input::placeholder {
+        color: #9ca3af !important;
+        opacity: 1;
+      }
+      /* Подсветка активных дней акции в календаре цветом бейджа */
+      .flatpickr-day.pm-promo-active-day {
+        background: #ecfdf5 !important;
+        border-color: #10b981 !important;
+        color: #065f46 !important;
+        font-weight: 700 !important;
+      }
+      .flatpickr-day.pm-promo-active-day.selected {
+        background: #059669 !important;
+        border-color: #059669 !important;
+        color: #ffffff !important;
+      }
+      .pm-chevron {
+        position: absolute;
+        right: 13px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #6b7280;
+        pointer-events: none;
+        display: flex;
+      }
+      .pm-submit-btn {
+        display: block;
+        width: calc(100% - 16px);
+        height: 45px;
+        /* Сверху: 26px + 12px (.pm-field-box) = 38px от поля до кнопки */
+        /* Снизу: 0px + 22px (.pm-body) + 16px (.pm-root) = 38px от кнопки до края карточки */
+        margin: 26px auto 0;
+        background: #e7ebf0;
+        box-shadow: 5px 5px 10px rgba(163, 177, 198, 0.65),
+          -5px -5px 10px rgba(255, 255, 255, 0.92);
+        color: #9ca3af;
+        border: none;
+        border-radius: 9999px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        cursor: not-allowed;
+        transition: transform 0.15s ease, box-shadow 0.25s ease, color 0.25s ease;
+      }
+      /* Анимация градиента запускается сразу после заполнения всех полей */
+      .pm-submit-btn.is-active {
+        background: linear-gradient(90deg, #059639 0%, #34d399 35%, #10b981 65%, #059639 100%);
+        background-size: 200% 100%;
+        background-position: 0% 0%;
+        color: #ffffff;
+        box-shadow: 6px 6px 14px rgba(5, 150, 57, 0.35),
+          -5px -5px 12px rgba(255, 255, 255, 0.9);
+        cursor: pointer;
+      }
+      .pm-submit-btn.is-active.is-shimmer {
+        animation: pmBtnGradient 2.2s linear infinite;
+      }
+      .pm-submit-btn.is-active:active {
+        transform: scale(0.99);
+        box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.22);
+      }
+      /* При нажатии анимация замирает на время отправки и перехода к экрану 2 */
+      .pm-submit-btn.is-loading {
+        background: linear-gradient(90deg, #059639 0%, #34d399 35%, #10b981 65%, #059639 100%);
+        background-size: 200% 100%;
+        color: #ffffff;
+        box-shadow: 4px 4px 10px rgba(5, 150, 57, 0.3),
+          -4px -4px 10px rgba(255, 255, 255, 0.85);
+        cursor: wait;
+        pointer-events: none;
+        animation: pmBtnGradient 2.2s linear infinite;
+        animation-play-state: paused;
+      }
+      @keyframes pmBtnGradient {
+        0% {
+          background-position: 200% 0%;
+        }
+        100% {
+          background-position: 0% 0%;
+        }
+      }
+      @keyframes pmPop {
+        0% {
+          transform: scale(0.4);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      @keyframes pmDraw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      /* ================= АДАПТИВНОСТЬ ПОД УЗКИЕ ЭКРАНЫ (280px – 380px) ================= */
+      @media (max-width: 380px) {
+        .pm-overlay {
+          padding: 8px 6px;
+        }
+        .pm-root {
+          border-radius: 20px;
+          padding: 12px 11px;
+        }
+        .pm-close {
+          top: 12px;
+          right: 11px;
+          width: 30px;
+          height: 30px;
+          font-size: 18px;
+        }
+        .pm-root.is-expanded .pm-hero-status {
+          width: calc(100% - 38px);
+          padding: 6px 10px;
+          gap: 7px;
+          margin-bottom: 10px;
+        }
+        .pm-root.is-expanded .pm-hero-sub {
+          font-size: 12px;
+          line-height: 1.25;
+        }
+        .pm-slide-title {
+          font-size: 15px;
+          line-height: 20px;
+          height: auto;
+          max-height: 40px;
+          white-space: normal;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          line-clamp: 2;
+          -webkit-box-orient: vertical;
+        }
+        .pm-slide-desc {
+          font-size: 12.5px;
+          line-height: 18px;
+          height: auto;
+          max-height: 36px;
+        }
+        .pm-watermark {
+          left: 8px;
+          bottom: 8px;
+          font-size: 10px;
+          padding: 3px 7px;
+          max-width: 72%;
+        }
+        .pm-watermark-logo {
+          max-width: min(var(--wm-logo-w, 76px), 76px);
+          max-height: min(var(--wm-logo-h, 22px), 22px);
+        }
+        .pm-static-slogan {
+          font-size: 12.5px;
+          padding: 7px 0;
+          margin: 8px 0;
+        }
+        .pm-datetime-title {
+          font-size: 14.5px;
+        }
+        .pm-input {
+          height: 41px;
+          font-size: 13.5px;
+          padding: 0 30px 0 34px;
+        }
+        .pm-icon-left {
+          left: 11px;
+        }
+        .pm-chevron {
+          right: 10px;
+        }
+        .pm-root.is-expanded .pm-body {
+          padding: 0 8px 18px;
+          margin: 0 -8px;
+        }
+        .pm-submit-btn {
+          width: calc(100% - 12px);
+          height: 42px;
+          /* Сверху: 18px + 12px = 30px; Снизу: 0px + 18px + 12px = 30px */
+          margin: 18px auto 0;
+          font-size: 13.5px;
+        }
+      }
+      /* ================= КАРТОЧКИ ДОПОЛНИТЕЛЬНЫХ УСЛУГ ================= */
+      /* Этап 1: только внешний вид и локальный выбор карточек. */
+      .pm-services-section {
+        margin: 14px 0 4px;
+        text-align: left;
+      }
+      .pm-services-heading {
+        margin: 0 0 4px;
+        color: #111827;
+        font-size: 17px;
+        line-height: 1.3;
+        font-weight: 700;
+      }
+      .pm-services-caption {
+        margin: 0 0 12px;
+        color: #4b5563;
+        font-size: 13.5px;
+        line-height: 20px;
+        font-weight: 300;
+      }
+      .pm-services-track {
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 5px 4px 13px;
+        margin: 0 -4px;
+        scroll-snap-type: x mandatory;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: #b8c4c1 transparent;
+      }
+      .pm-service-card {
+        position: relative;
+        display: flex;
+        flex: 0 0 min(76%, 270px);
+        flex-direction: column;
+        min-width: 0;
+        padding: 10px;
+        border: 1px solid rgba(163, 177, 198, 0.18);
+        border-radius: 19px;
+        background: #e7ebf0;
+        box-shadow: 6px 6px 13px rgba(163, 177, 198, 0.48),
+          -6px -6px 13px rgba(255, 255, 255, 0.92);
+        color: #1f2937;
+        scroll-snap-align: start;
+        box-sizing: border-box;
+        transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+      }
+      .pm-service-card.is-selected {
+        border-color: rgba(5, 150, 57, 0.55);
+        box-shadow: inset 3px 3px 7px rgba(163, 177, 198, 0.34),
+          inset -3px -3px 7px rgba(255, 255, 255, 0.9),
+          0 0 0 1px rgba(5, 150, 57, 0.12);
+      }
+      .pm-service-image-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 13px;
+        background: linear-gradient(145deg, #edf1f5, #dce3e9);
+        box-shadow: inset 2px 2px 5px rgba(163, 177, 198, 0.28),
+          inset -2px -2px 5px rgba(255, 255, 255, 0.8);
+      }
+      .pm-service-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .pm-service-image-placeholder {
+        display: flex;
+        width: 100%;
+        height: 100%;
+        align-items: center;
+        justify-content: center;
+        color: #9aa7b2;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .pm-service-card-content {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        padding: 11px 2px 2px;
+      }
+      .pm-service-name {
+        margin: 0 0 5px;
+        color: #1f2937;
+        font-size: 15px;
+        line-height: 1.35;
+        font-weight: 800;
+        overflow-wrap: anywhere;
+      }
+      .pm-service-description {
+        display: -webkit-box;
+        min-height: 36px;
+        margin: 0 0 10px;
+        overflow: hidden;
+        color: #64707d;
+        font-size: 12px;
+        line-height: 18px;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
+      .pm-service-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: auto;
+        margin-bottom: 11px;
+      }
+      .pm-service-meta-item {
+        display: inline-flex;
+        align-items: center;
+        min-height: 25px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.48);
+        color: #53616d;
+        font-size: 11px;
+        font-weight: 700;
+        box-sizing: border-box;
+      }
+      .pm-service-select {
+        display: flex;
+        min-height: 38px;
+        align-items: center;
+        gap: 9px;
+        padding: 0 10px;
+        border-radius: 12px;
+        background: #e7ebf0;
+        box-shadow: inset 2px 2px 5px rgba(163, 177, 198, 0.42),
+          inset -2px -2px 5px rgba(255, 255, 255, 0.88);
+        color: #52606b;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .pm-service-checkbox {
+        width: 18px;
+        height: 18px;
+        flex: 0 0 18px;
+        margin: 0;
+        accent-color: #059639;
+        cursor: pointer;
+      }
+      .pm-service-card.is-selected .pm-service-select {
+        color: #08783a;
+      }
+      .pm-services-empty {
+        margin: 0;
+        padding: 18px 14px;
+        border-radius: 15px;
+        background: #e7ebf0;
+        box-shadow: inset 3px 3px 7px rgba(163, 177, 198, 0.36),
+          inset -3px -3px 7px rgba(255, 255, 255, 0.88);
+        color: #7b8792;
+        text-align: center;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      @media (max-width: 380px) {
+        .pm-service-card {
+          flex-basis: 82%;
+          padding: 9px;
+          border-radius: 17px;
+        }
+        .pm-services-heading {
+          font-size: 15.5px;
+        }
+      }
+      /* Новая зона услуг: верхняя карусель и нижняя корзина остаются закреплёнными. */
+      .pm-root.is-expanded {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100dvh - 28px);
+        overflow: hidden;
+      }
+      .pm-root.is-expanded .pm-body {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        max-height: none;
+        overflow: hidden;
+        padding-bottom: 0;
+      }
+      .pm-carousel-zone {
+        flex: none;
+        position: relative;
+        z-index: 2;
+        background: #e7ebf0;
+      }
+      .pm-services-section {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 2px 10px;
+      }
+      .pm-services-heading {
+        color: #111827;
+      }
+      .pm-services-track {
+        display: flex;
+        align-items: stretch;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 7px 5px 15px;
+      }
+      .pm-service-card {
+        flex: 0 0 min(78%, 285px);
+        min-height: 0;
+      }
+      .pm-service-schedule {
+        display: none;
+        margin-top: 12px;
+        padding-top: 11px;
+        border-top: 1px solid rgba(83, 104, 99, .18);
+      }
+      .pm-service-card.is-selected .pm-service-schedule {
+        display: block;
+      }
+      .pm-service-fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .pm-service-field label {
+        display: block;
+        margin: 0 0 5px;
+        color: #71817f;
+        font-size: 10px;
+        font-weight: 700;
+      }
+      .pm-service-field input,
+      .pm-service-field select {
+        width: 100%;
+        min-width: 0;
+        height: 39px;
+        border: 0;
+        border-radius: 11px;
+        padding: 0 8px;
+        background: #e7ebf0;
+        color: #263b3a;
+        box-shadow: inset 3px 3px 6px rgba(163, 177, 198, .42), inset -3px -3px 6px rgba(255, 255, 255, .9);
+        font: 12px Inter, Arial, sans-serif;
+      }
+      .pm-service-add {
+        width: 100%;
+        margin-top: 10px;
+        min-height: 39px;
+        border: 0;
+        border-radius: 12px;
+        background: #306863;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .pm-service-add:disabled {
+        opacity: .42;
+      }
+      .pm-service-hint {
+        margin: 7px 0 0;
+        min-height: 14px;
+        color: #71817f;
+        font-size: 10px;
+        line-height: 1.35;
+      }
+      .pm-services-footer {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 -8px;
+        padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+        border-top: 1px solid rgba(83, 104, 99, .18);
+        background: rgba(231, 235, 240, .98);
+        box-shadow: 0 -5px 14px rgba(80, 100, 96, .10);
+      }
+      .pm-services-cart-info {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+      }
+      .pm-services-cart-info strong {
+        color: #263b3a;
+      }
+      .pm-services-cart-info span {
+        color: #71817f;
+        font-size: 11px;
+      }
+      .pm-cart-checkout {
+        flex: none;
+        min-width: 128px;
+        border: 0;
+        border-radius: 13px;
+        padding: 12px 14px;
+        background: linear-gradient(135deg, #10b981, #0e9f6e);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+      }
+      .pm-cart-checkout:disabled {
+        opacity: .4;
+      }
+      .pm-cart-modal {
+        display: none;
+        position: absolute;
+        inset: 0;
+        z-index: 50;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(20, 35, 34, .45);
+      }
+      .pm-cart-modal.is-open {
+        display: flex;
+      }
+      .pm-cart-modal-panel {
+        width: 100%;
+        max-width: 360px;
+        max-height: 75%;
+        overflow: auto;
+        padding: 18px;
+        border-radius: 19px;
+        background: #e7ebf0;
+        box-shadow: 8px 8px 22px rgba(40, 55, 55, .25), -5px -5px 16px rgba(255, 255, 255, .8);
+      }
+      .pm-cart-modal-panel h3 {
+        margin: 0 0 8px;
+        color: #306863;
+        font-size: 16px;
+      }
+      .pm-cart-modal-panel p,
+      .pm-cart-modal-panel li {
+        color: #64707d;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .pm-cart-modal-panel ul {
+        padding-left: 18px;
+      }
+      .pm-cart-modal-panel button {
+        width: 100%;
+        border: 0;
+        border-radius: 11px;
+        padding: 11px;
+        background: #306863;
+        color: #fff;
+        font-weight: 700;
+      }
+      @media(max-width:380px) {
+        .pm-root.is-expanded {
+          max-height: calc(100dvh - 16px)
+        }
+        .pm-service-card {
+          flex-basis: 84%
+        }
+        .pm-cart-checkout {
+          min-width: 112px;
+          padding: 11px 10px
+        }
+      }
+    </style>
+    <div id="pm-root" class="pm-root">
+      <button type="button" id="pm-close-btn" class="pm-close" aria-label="Close">&times;</button>
+      <!-- Шапка -->
+      <div class="pm-hero-status">
+        <div class="pm-circle">
+          <svg class="pm-check" viewBox="0 0 24 24">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <h2 id="pm-hero-title" class="pm-hero-title"></h2>
+        <p id="pm-hero-sub" class="pm-hero-sub"></p>
+      </div>
+      <!-- Тело баннера -->
+      <div class="pm-carousel-zone">
+        <div id="pm-story-card" class="pm-story-card">
+          <!-- Общая группа текста текущего слайда -->
+          <div class="pm-slide-content">
+            <div class="pm-badge-wrap">
+              <span id="pm-badge" class="pm-badge is-hidden"></span>
+            </div>
+            <div class="pm-slide-info">
+              <h3 id="pm-slide-title" class="pm-slide-title"></h3>
+              <p id="pm-slide-desc" class="pm-slide-desc"></p>
+            </div>
+          </div>
+          <!-- Watermark остаётся самостоятельным элементом -->
+          <div id="pm-watermark-slot"></div>
+        </div>
+        <div id="pm-progress-bars" class="pm-progress-bars"></div>
+        <div class="pm-static-slogan">
+          <h3 id="pm-services-heading" class="pm-services-heading">Дополнительные услуги</h3>
+          <p class="pm-services-caption">Выберите услуги и удобное время</p>
+        </div>
+      </div><!-- /.pm-carousel-zone -->
+      <section class="pm-services-section" aria-labelledby="pm-services-heading">
+        <!--         <h3 id="pm-services-heading" class="pm-services-heading">Дополнительные услуги</h3>
+          <p class="pm-services-caption">Выберите услуги и удобное время</p>  
+  -->
+        <div id="pm-services-track" class="pm-services-track" aria-live="polite"></div>
+      </section>
+      <footer class="pm-services-footer" aria-label="Корзина дополнительных услуг">
+        <div class="pm-services-cart-info">
+          <strong id="pm-cart-count">В корзине: 0 услуг</strong>
+          <span id="pm-cart-total">Сумма: 0</span>
+        </div>
+        <button type="button" id="pm-cart-checkout" class="pm-cart-checkout" disabled>Записаться</button>
+      </footer>
+      <div id="pm-cart-modal" class="pm-cart-modal" aria-hidden="true">
+        <div class="pm-cart-modal-panel" role="dialog" aria-modal="true" aria-labelledby="pm-cart-modal-title">
+          <h3 id="pm-cart-modal-title">Проверка выбранных услуг</h3>
+          <p id="pm-cart-modal-note">Локальный тест интерфейса. Реальные записи не создаются.</p>
+          <ul id="pm-cart-modal-list"></ul>
+          <button type="button" id="pm-cart-modal-close">Вернуться</button>
+        </div>
+      </div>
+    </div>
+    </div>
+  </template>
+  <script>
+    /* pm-static-slogan: если поле у админа пустое — подставляется стандартный перевод */
+    // window.PM_CONFIG = { staticSlogan: "Ваш тестовый текст" };
+    const mockPromotions = [
+      {
+        id: "promo_2",
+        type: "Событие",
+        badge: "",
+        title: "29 Noyabr: Cərrah-stomatoloqun qəbulu",
+        description: "klinikamızda stomatoloq qəbul keçirəcək. CƏMİ 1 GÜN! Fürsəti qaçırmayın!",
+        serviceName: "Stomatoloq qəbulu",
+        fixedDate: "29-11-2026",
+        durationSec: 5,
+        mediaUrl: "oarn.png",
+        mediaType: "image"
+      },
+      {
+        id: "promo_3",
+        type: "Событие",
+        badge: "скидка: -25%",
+        title: "Aparıcı ortodontun qəbulu",
+        description: "Yalnız 1 gün: Ödənişsiz müayinə və fərdi müalicə planı.",
+        serviceName: "Ortodont qəbulu",
+        fixedDate: "2026-12-20",
+        durationSec: 5,
+        mediaUrl: "sin.png",
+        mediaType: "image"
+      },
+      {
+        id: "promo_4",
+        type: "Акция",
+        badge: "−10%",
+        title: "MƏHDUD GÜNLƏR! Cərrah-ortoped qəbulu",
+        description: "Ödənişsiz konsultasiya və müalicəyə xüsusi endirim.",
+        serviceName: "Cərrah-ortoped qəbulu",
+        startDate: "2026-10-30",
+        endDate: "2026-11-30",
+        fixedDate: "",
+        durationSec: 5,
+        mediaUrl: "zel.png",
+        mediaType: "image"
+      }
+    ];
+    // TEST_WATERMARK (удалить при подключении таблицы):
+    // Слайд 2: кликабельный текст со ссылкой
+    mockPromotions[1].watermarkText = "";
+    mockPromotions[1].watermarkUrl = "https://script.google.com/macros/s/AKfycbx89mzX4BPtZSC3yrQXu1mBBep85QOPLegjPJbyoGyICYP5fqD-g_56qGF1wHoiCR3_lw/exec";
+    mockPromotions[1].watermarkOpacity = 0.8;
+    // Слайд 3: некликабельный логотип (без ссылки)
+    mockPromotions[2].watermarkLogo = "https://raw.githubusercontent.com/ger0n/img_or_models/refs/heads/main/amo.png";
+    mockPromotions[2].watermarkWidth = 64;
+    mockPromotions[2].watermarkHeight = 24;
+    mockPromotions[2].watermarkOpacity = 0.7;
+    let activeBannerCleanup = null;
+    function closePromoBanner() {
+      if (typeof activeBannerCleanup === "function") {
+        activeBannerCleanup();
+        activeBannerCleanup = null;
+      }
+    }
+    function openPromoBanner() {
+      const tpl = document.getElementById("promo-banner-template");
+      if (!tpl) return;
+      closePromoBanner();
+      const overlay = document.createElement("div");
+      overlay.id = "pm-overlay";
+      overlay.className = "pm-overlay";
+      overlay.innerHTML = tpl.innerHTML;
+      document.body.appendChild(overlay);
+      requestAnimationFrame(() => {
+        overlay.classList.add("is-visible");
+      });
+      const root = overlay.querySelector("#pm-root");
+      const closeBtn = overlay.querySelector("#pm-close-btn");
+      const badgeEl = overlay.querySelector("#pm-badge");
+      const storyCard = overlay.querySelector("#pm-story-card");
+      const barsWrap = overlay.querySelector("#pm-progress-bars");
+      const slideTitle = overlay.querySelector("#pm-slide-title");
+      const slideDesc = overlay.querySelector("#pm-slide-desc");
+      overlay.querySelector("#pm-hero-title").textContent = "Uğurlu!";
+      overlay.querySelector("#pm-hero-sub").textContent = "Qeydiyyat uğurla yaradıldı!";
+      // Услуги независимы от слайдов карусели. Заполните реальные данные в PM_SERVICES.
+      // Локальный резервный массив намеренно содержит пустые поля, без выдуманных услуг/цен/фото.
+      const servicesTrack = overlay.querySelector("#pm-services-track");
+      const services = Array.isArray(window.PM_SERVICES) ? window.PM_SERVICES : [
+        { id: "service_1", name: "Premium Care", description: "Расширенный уход", duration: 30, price: 3500, imageUrl: "01.png" },
+        { id: "service_2", name: "Manicure SPA", description: "Премиальный маникюр", duration: 45, price: 2300, imageUrl: "02.png" },
+        { id: "service_3", name: "Slim Body", description: "Коррекция фигуры", duration: 120, price: 10200, imageUrl: "03.png" }
+      ];
+      const LOCAL_TEST_MODE = true;
+      const mockSlots = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "13:00", "13:30", "14:00", "15:00", "15:30", "16:00"];
+      const serviceCart = new Map();
+      const serviceDrafts = new Map();
+      const currencySymbol = (window.PM_CONFIG && window.PM_CONFIG.currencySymbol) || "₽";
+      const localDateValue = (offset = 1) => {
+        const d = new Date(); d.setDate(d.getDate() + offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      const formatServiceDate = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }) : "Дата не выбрана";
+      function availableServiceSlots(date, serviceId) {
+        if (!date) return [];
+        // Только локальная имитация для проверки интерфейса. Не является проверкой Calendar.
+        const day = Number(date.slice(-2));
+        return mockSlots.filter((_, i) => ((i + day + String(serviceId).length) % 4) !== 0);
+      }
+      function nearestServiceSlot(serviceId) {
+        for (let offset = 1; offset <= 21; offset++) {
+          const date = localDateValue(offset), slots = availableServiceSlots(date, serviceId);
+          if (slots.length) return { date, time: slots[0] };
+        }
+        return { date: localDateValue(1), time: "" };
+      }
+      function updateServiceCart() {
+        const items = [...serviceCart.values()];
+        const count = overlay.querySelector("#pm-cart-count");
+        const total = overlay.querySelector("#pm-cart-total");
+        const checkout = overlay.querySelector("#pm-cart-checkout");
+        const amount = items.reduce((sum, item) => sum + (Number.isFinite(Number(item.price)) ? Number(item.price) : 0), 0);
+        count.textContent = `В корзине: ${items.length} ${items.length === 1 ? "услуга" : items.length > 1 && items.length < 5 ? "услуги" : "услуг"}`;
+        const hasUnknownPrice = items.some(item => item.price === null || item.price === undefined || item.price === "" || !Number.isFinite(Number(item.price)));
+        total.textContent = hasUnknownPrice ? "Сумма: уточняется" : `Сумма: ${currencySymbol}${amount.toLocaleString("ru-RU")}`;
+        checkout.disabled = items.length === 0;
+      }
+      function renderServiceCards() {
+        if (!servicesTrack) return;
+        servicesTrack.replaceChildren();
+        services.forEach((service, index) => {
+          if (!service || typeof service !== "object") return;
+          const id = String(service.id || `service_${index + 1}`);
+          const inCart = serviceCart.has(id);
+          const draft = serviceDrafts.get(id);
+          const selected = Boolean(draft);
+          const date = draft?.date || "", time = draft?.time || "";
+          const slots = availableServiceSlots(date, id);
+          const card = document.createElement("article");
+          card.className = `pm-service-card${selected ? " is-selected" : ""}`;
+          card.dataset.serviceId = id;
+          const imageWrap = document.createElement("div"); imageWrap.className = "pm-service-image-wrap";
+          if (service.imageUrl && String(service.imageUrl).trim()) {
+            const img = document.createElement("img"); img.className = "pm-service-image"; img.src = String(service.imageUrl).trim(); img.alt = String(service.name || "Фото услуги"); img.loading = "lazy"; imageWrap.appendChild(img);
+          } else { const ph = document.createElement("div"); ph.className = "pm-service-image-placeholder"; ph.textContent = "Фото услуги не добавлено"; imageWrap.appendChild(ph); }
+          card.appendChild(imageWrap);
+          const content = document.createElement("div"); content.className = "pm-service-card-content";
+          const name = document.createElement("h4"); name.className = "pm-service-name"; name.textContent = String(service.name || "Название услуги не заполнено"); content.appendChild(name);
+          const desc = document.createElement("p"); desc.className = "pm-service-description"; desc.textContent = String(service.description || "Описание услуги не заполнено"); content.appendChild(desc);
+          const meta = document.createElement("div"); meta.className = "pm-service-meta";
+          const duration = document.createElement("span"); duration.className = "pm-service-meta-item"; duration.textContent = service.duration ? `${service.duration} мин.` : "Длительность не указана"; meta.appendChild(duration);
+          const price = document.createElement("span"); price.className = "pm-service-meta-item"; price.textContent = service.price !== null && service.price !== undefined && service.price !== "" ? `${currencySymbol}${Number(service.price).toLocaleString("ru-RU")}` : "Цена не указана"; meta.appendChild(price);
+          content.appendChild(meta);
+          const selectLabel = document.createElement("label"); selectLabel.className = "pm-service-select";
+          const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.className = "pm-service-checkbox"; checkbox.checked = selected; checkbox.setAttribute("aria-label", "Выбрать услугу");
+          const selectText = document.createElement("span"); selectText.textContent = selected ? "Выбрано" : "Выбрать услугу";
+          selectLabel.append(checkbox, selectText); content.appendChild(selectLabel);
+          const schedule = document.createElement("div"); schedule.className = "pm-service-schedule";
+          const fields = document.createElement("div"); fields.className = "pm-service-fields";
+          const dateField = document.createElement("div"); dateField.className = "pm-service-field";
+          const dateLabel = document.createElement("label"); dateLabel.textContent = "Дата";
+          const dateInput = document.createElement("input"); dateInput.type = "date"; dateInput.min = localDateValue(1); dateInput.value = date; dateInput.dataset.serviceDate = id;
+          dateField.append(dateLabel, dateInput);
+          const timeField = document.createElement("div"); timeField.className = "pm-service-field";
+          const timeLabel = document.createElement("label"); timeLabel.textContent = "Время";
+          const timeSelect = document.createElement("select"); timeSelect.dataset.serviceTime = id;
+          const defaultOption = document.createElement("option"); defaultOption.value = ""; defaultOption.textContent = "Выберите время"; timeSelect.appendChild(defaultOption);
+          slots.forEach(slot => { const o = document.createElement("option"); o.value = slot; o.textContent = slot; o.selected = slot === time; timeSelect.appendChild(o); });
+          timeSelect.disabled = !slots.length; timeField.append(timeLabel, timeSelect); fields.append(dateField, timeField); schedule.appendChild(fields);
+          const addButton = document.createElement("button"); addButton.type = "button"; addButton.className = "pm-service-add"; addButton.dataset.serviceAdd = id; addButton.textContent = inCart ? "Сохранить изменения" : "Добавить"; addButton.disabled = !date || !time || !slots.includes(time); schedule.appendChild(addButton);
+          const hint = document.createElement("p"); hint.className = "pm-service-hint"; hint.textContent = inCart ? "Изменения применятся только после сохранения." : "Выберите дату и свободное время, затем нажмите «Добавить»."; schedule.appendChild(hint);
+          content.appendChild(schedule); card.appendChild(content); servicesTrack.appendChild(card);
+          checkbox.addEventListener("change", () => {
+            if (checkbox.checked) { if (!serviceDrafts.has(id)) { const suggested = serviceCart.has(id) ? { date: serviceCart.get(id).date, time: serviceCart.get(id).time } : nearestServiceSlot(id); serviceDrafts.set(id, { ...suggested }); } }
+            else { serviceDrafts.delete(id); serviceCart.delete(id); }
+            renderServiceCards();
+          });
+          dateInput.addEventListener("change", () => { const d = serviceDrafts.get(id); if (!d) return; const nextSlots = availableServiceSlots(dateInput.value, id); d.date = dateInput.value; d.time = nextSlots[0] || ""; renderServiceCards(); });
+          timeSelect.addEventListener("change", () => { const d = serviceDrafts.get(id); if (!d) return; d.time = timeSelect.value; addButton.disabled = !d.date || !d.time || !availableServiceSlots(d.date, id).includes(d.time); });
+          addButton.addEventListener("click", () => {
+            const d = serviceDrafts.get(id); if (!d || !d.date || !d.time) { hint.textContent = "Сначала выберите дату и свободное время."; return; }
+            if (!availableServiceSlots(d.date, id).includes(d.time)) { hint.textContent = "Это время уже недоступно. Выберите другой свободный слот"; return; }
+            serviceCart.set(id, { ...service, date: d.date, time: d.time }); renderServiceCards();
+          });
+        });
+        updateServiceCart();
+      }
+      renderServiceCards();
+      const checkoutButton = overlay.querySelector("#pm-cart-checkout");
+      const cartModal = overlay.querySelector("#pm-cart-modal");
+      checkoutButton.addEventListener("click", () => {
+        const list = overlay.querySelector("#pm-cart-modal-list"); list.replaceChildren();
+        [...serviceCart.values()].forEach(item => { const li = document.createElement("li"); li.textContent = `${item.name || "Услуга"} — ${formatServiceDate(item.date)}, ${item.time}`; list.appendChild(li); });
+        cartModal.classList.add("is-open"); cartModal.setAttribute("aria-hidden", "false");
+      });
+      overlay.querySelector("#pm-cart-modal-close").addEventListener("click", () => { cartModal.classList.remove("is-open"); cartModal.setAttribute("aria-hidden", "true"); });
+      const sloganEl = overlay.querySelector("#pm-static-slogan");
+      if (sloganEl) {
+        const customSlogan = String((window.PM_CONFIG && window.PM_CONFIG.staticSlogan) || "").trim();
+        const defaultSlogan = (window.PM_LABELS && window.PM_LABELS.staticSlogan) || "Дополнительные услуги";
+        sloganEl.textContent = customSlogan || defaultSlogan;
+      }
+      const barFills = [];
+      mockPromotions.forEach(() => {
+        const track = document.createElement("div");
+        track.className = "pm-bar-track";
+        const fill = document.createElement("div");
+        fill.className = "pm-bar-fill";
+        track.appendChild(fill);
+        barsWrap.appendChild(track);
+        barFills.push(fill);
+      });
+      let currentIndex = 0;
+      let rafId = null;
+      let startTime = 0;
+      let elapsedBeforePause = 0;
+      let isPaused = false;
+      function renderSlide(idx) {
+        currentIndex = idx;
+        const item = mockPromotions[idx];
+        const defaultClinicName = "AMO Lab"; // по умолчанию название клиники (позже подтянем из настроек)
+        const watermarkSlot = overlay.querySelector("#pm-watermark-slot");
+        if (item.badge) {
+          badgeEl.textContent = item.badge;
+          badgeEl.classList.remove("is-hidden");
+        } else {
+          badgeEl.classList.add("is-hidden");
+        }
+        // Сохраняем старые медиа-элементы на 300мс, чтобы не было чёрной/серой вспышки при переходе
+        const oldMedias = storyCard.querySelectorAll(".pm-story-media");
+        if (item.mediaType === "video") {
+          // 1. Если есть постер — показываем его сразу как подложку, пока грузится видео
+          if (item.posterUrl) {
+            const posterImg = document.createElement("img");
+            posterImg.src = item.posterUrl;
+            posterImg.className = "pm-story-media is-loaded";
+            storyCard.appendChild(posterImg);
+          }
+          // 2. Поверх постера плавно проявляем само видео, когда первый кадр готов (loadeddata)
+          const videoEl = document.createElement("video");
+          videoEl.src = item.mediaUrl;
+          if (item.posterUrl) videoEl.poster = item.posterUrl;
+          videoEl.className = "pm-story-media";
+          videoEl.autoplay = true;
+          videoEl.loop = true;
+          videoEl.muted = true;
+          videoEl.defaultMuted = true;
+          videoEl.playsInline = true;
+          videoEl.addEventListener("loadeddata", () => {
+            videoEl.classList.add("is-loaded");
+          }, { once: true });
+          storyCard.appendChild(videoEl);
+          videoEl.play().catch(() => { });
+        }
+        else {
+          const imgEl = document.createElement("img");
+          imgEl.src = item.mediaUrl;
+          imgEl.className = "pm-story-media";
+          const showSmooth = () => requestAnimationFrame(() => requestAnimationFrame(() => imgEl.classList.add("is-loaded")));
+          imgEl.onload = showSmooth;
+          storyCard.appendChild(imgEl);
+          if (imgEl.complete) showSmooth();
+        }
+        // Удаляем старые слои после завершения плавного перехода
+        setTimeout(() => {
+          oldMedias.forEach(el => el.remove());
+        }, 480);
+        slideTitle.textContent = item.title;
+        slideDesc.textContent = item.description;
+        barFills.forEach((fill, i) => {
+          fill.style.width = i < idx ? "100%" : "0%";
+        });
+        // Отрисовка watermark: логотип (watermarkLogo) или текст
+        // (watermarkText / название клиники)  
+        const wmText = (item.watermarkText || "").trim() || defaultClinicName;
+        const wmLogo = (item.watermarkLogo || "").trim();
+        const wmUrl = (item.watermarkUrl || "").trim();
+        const wmWidth = item.watermarkWidth ? `${item.watermarkWidth}px` : "90px";
+        const wmHeight = item.watermarkHeight ? `${item.watermarkHeight}px` : "28px";
+        const wmOpacity = item.watermarkOpacity !== undefined && item.watermarkOpacity !== "" ? Number(item.watermarkOpacity) : 0.72;
+        if (watermarkSlot) {
+          const wmStyle = `--wm-opacity:${wmOpacity};
+                   --wm-logo-w:${wmWidth}; --wm-logo-h:${wmHeight};`;
+          const innerContent = wmLogo ? `<img src="${wmLogo}" alt="${wmText}" class="pm-watermark-logo">`
+            : `${wmText}${wmUrl ? " ↗" : ""}`;
+          const extraClass = wmLogo ? "pm-watermark has-logo" : "pm-watermark";
+          if (wmUrl) {
+            watermarkSlot.innerHTML = `<a href="${wmUrl}" target="_blank" rel="noopener noreferrer"  
+                     class="${extraClass}" style="${wmStyle}">${innerContent}</a>`;
+          }
+          else {
+            watermarkSlot.innerHTML = `<span class="${extraClass}" style="${wmStyle}">${innerContent}</span>`;
+          }
+        }
+        elapsedBeforePause = 0;
+        startTime = performance.now();
+        cancelAnimationFrame(rafId);
+        runProgress(item.durationSec * 1000);
+      }
+      function runProgress(durationMs) {
+        function tick(now) {
+          if (!isPaused) {
+            const elapsed = elapsedBeforePause + (now - startTime);
+            const pct = Math.min(100, (elapsed / durationMs) * 100);
+            barFills[currentIndex].style.width = pct + "%";
+            if (pct >= 100) {
+              renderSlide((currentIndex + 1) % mockPromotions.length);
+              return;
+            }
+          }
+          rafId = requestAnimationFrame(tick);
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+      let touchStartX = 0;
+      let isWatermarkTouch = false;
+      storyCard.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".pm-watermark")) {
+          isWatermarkTouch = true;
+          return;
+        }
+        isWatermarkTouch = false;
+        touchStartX = e.clientX;
+        isPaused = true;
+        elapsedBeforePause += performance.now() - startTime;
+      });
+      storyCard.addEventListener("pointerup", (e) => {
+        if (isWatermarkTouch || e.target.closest(".pm-watermark")) {
+          isWatermarkTouch = false;
+          return;
+        }
+        const diffX = e.clientX - touchStartX;
+        if (Math.abs(diffX) > 35) {
+          // Свайп влево/вправо: только перелистываем информационные слайды
+          const nextIdx = diffX < 0
+            ? (currentIndex + 1) % mockPromotions.length
+            : (currentIndex - 1 + mockPromotions.length) % mockPromotions.length;
+          renderSlide(nextIdx);
+          // Карусель не связана с выбором услуги
+          isPaused = false;
+          startTime = performance.now();
+        } else if (Math.abs(diffX) < 8) {
+          // Обычный клик: только останавливаем показ на текущем слайде
+          // Услуга не выбирается
+          isPaused = true;
+          barFills[currentIndex].style.width = "100%";
+        } else {
+          isPaused = false;
+          startTime = performance.now();
+        }
+      });
+      activeBannerCleanup = () => {
+        cancelAnimationFrame(rafId);
+        overlay.remove();
+      };
+      closeBtn.addEventListener("click", closePromoBanner);
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closePromoBanner();
+      });
+      // Старт
+      renderSlide(0);
+      // Через 1.5 сек плавно приподнимаем Экран 1 вверх (как закрытие Swal.fire),
+      // а через 340 мс трансформируем в раскрытую карточку баннера
+      setTimeout(() => {
+        root.classList.add("is-lifting");
+        setTimeout(() => {
+          root.classList.add("is-expanded");
+          requestAnimationFrame(() => {
+            root.classList.remove("is-lifting");
+          });
+        }, 110);
+      }, 1500);
+    }
+    window.addEventListener("DOMContentLoaded", openPromoBanner);
+  </script>
+</body>
+</html>
