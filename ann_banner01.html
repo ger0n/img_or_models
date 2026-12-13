@@ -263,7 +263,7 @@
         max-width: 200px;
         display: flex;
         flex-direction: column;
-        align-items: flex-start;
+        align-items: stretch;
         gap: 6px;
         box-sizing: border-box;
       }
@@ -418,18 +418,20 @@
      
       /* Текстовая группа */
       /* Заголовок и описание */
-      .pm-slide-info {
-       position: static;
-       width: auto;
-       max-width: 200px;
-       box-sizing: border-box;
-       text-align: left;
-       margin: 0;
-      }
+      /* Заголовок и описание */
+.pm-slide-info {
+  position: static;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: left;
+  margin: 0;
+}
       /* Заголовок */
       .pm-slide-title {
         margin: 0 0 4px;
-        font-size: clamp(14px, 1.7vw, 17px);
+        font-size: clamp(15px, 1.7vw, 17px);
         font-weight: 700;
         line-height: 1.35;
         max-height: 2.7em;
@@ -440,42 +442,30 @@
         -webkit-box-orient: vertical;
         overflow: hidden;
       }
-      /* Описание */
-      .pm-slide-desc {
-        margin: 0;
-        font-size: clamp(11px, 1.35vw, 13.5px);
-        line-height: 1.4;
-        max-height: 2.8em;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      /* Планшеты */
-      @media (max-width: 768px) {
-        .pm-slide-title {
-          font-size: 15px;
-        }
-        .pm-slide-desc {
-          font-size: 12px;
-        }
-      }
-      /* Телефоны */
-      @media (max-width: 480px) {
-        .pm-slide-title {
-          font-size: 13px;
-          line-height: 1.3;
-        }
-        .pm-slide-desc {
-          font-size: 10.5px;
-          line-height: 1.3;
-        }
-        .pm-badge {
-          font-size: 9px;
-          padding: 2px 7px;
-        }
-      }
+    /* Описание */
+.pm-slide-desc {
+  margin: 0;
+  font-size: clamp(12px, 1.35vw, 13.5px);
+  line-height: 1.4;
+  max-height: 2.8em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Телефоны */
+@media (max-width: 480px) {
+  .pm-slide-desc {
+    line-height: 1.3;
+  }
+
+  .pm-badge {
+    font-size: 9px;
+    padding: 2px 7px;
+  }
+}
       /* ================= ФОРМА И ЗАГОЛОВОК ДАТЫ/ВРЕМЕНИ ================= */
       .pm-form {
         text-align: left;
@@ -699,23 +689,7 @@
           font-size: 12px;
           line-height: 1.25;
         }
-        .pm-slide-title {
-          font-size: 15px;
-          line-height: 20px;
-          height: auto;
-          max-height: 40px;
-          white-space: normal;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          line-clamp: 2;
-          -webkit-box-orient: vertical;
-        }
-        .pm-slide-desc {
-          font-size: 12.5px;
-          line-height: 18px;
-          height: auto;
-          max-height: 36px;
-        }
+        
         .pm-watermark {
           left: 8px;
           bottom: 8px;
@@ -1273,9 +1247,9 @@
       // Локальный резервный массив намеренно содержит пустые поля, без выдуманных услуг/цен/фото.
       const servicesTrack = overlay.querySelector("#pm-services-track");
       const services = Array.isArray(window.PM_SERVICES) ? window.PM_SERVICES : [
-        { id: "service_1", name: "Premium Care", description: "Расширенный уход", duration: 30, price: 3500, imageUrl: "oarn.png" },
-        { id: "service_2", name: "Manicure SPA", description: "Премиальный маникюр", duration: 45, price: 2300, imageUrl: "sin.png" },
-        { id: "service_3", name: "Slim Body", description: "Коррекция фигуры", duration: 120, price: 10200, imageUrl: "zel.png" }
+        { id: "service_1", name: "Premium Care", description: "Расширенный уход", duration: 30, price: 3500, imageUrl: "01.png" },
+        { id: "service_2", name: "Manicure SPA", description: "Премиальный маникюр", duration: 45, price: 2300, imageUrl: "02.png" },
+        { id: "service_3", name: "Slim Body", description: "Коррекция фигуры", duration: 120, price: 10200, imageUrl: "03.png" }
       ];
       const LOCAL_TEST_MODE = true;
       const mockSlots = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "13:00", "13:30", "14:00", "15:00", "15:30", "16:00"];
