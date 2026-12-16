@@ -1,0 +1,194 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iPhone 17 — Booking UI</title>
+<style>
+  :root {
+    --bg-desktop: #1C1C1E;
+    --bg-screen: #F6F4F0;
+    --bg-glass: rgba(246, 244, 240, 0.85);
+    --card-bg: #FFFFFF;
+    --card-border: #EAE5DD;
+    --card-shadow: 0 6px 18px rgba(44, 36, 32, 0.06), 0 1px 2px rgba(44, 36, 32, 0.04);
+    --card-pressed-bg: #ECE8E0;
+    --card-pressed-shadow: inset 0 3px 7px rgba(44, 36, 32, 0.12), inset 0 1px 2px rgba(44, 36, 32, 0.06);
+    --text-main: #1A1817;
+    --text-sub: #76716A;
+    --accent: #184E44;
+    --accent-soft: #E3EFEA;
+    --chip-bg: #F3F0EA;
+    --chip-active: #1A1817;
+    --chip-active-text: #FFFFFF;
+  }
+  body.theme-minimal {
+    --bg-screen: #F2F3F7;
+    --bg-glass: rgba(242, 243, 247, 0.86);
+    --card-bg: #FFFFFF;
+    --card-border: #E4E6EC;
+    --card-shadow: 0 6px 18px rgba(17, 24, 39, 0.06);
+    --card-pressed-bg: #E6E8EF;
+    --card-pressed-shadow: inset 0 3px 7px rgba(17, 24, 39, 0.12);
+    --text-main: #111827;
+    --text-sub: #6B7280;
+    --accent: #111827;
+    --accent-soft: #DCFCE7;
+    --chip-bg: #F3F4F6;
+    --chip-active: #111827;
+    --chip-active-text: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; }
+  body { background: var(--bg-desktop); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; gap: 14px; }
+  .toolbar { display: flex; gap: 8px; background: #2C2C2E; padding: 6px; border-radius: 14px; }
+  .toolbar button { background: transparent; border: none; color: #AEAEB2; padding: 8px 14px; border-radius: 10px; font-size: 13px; cursor: pointer; }
+  .toolbar button.active { background: #FFF; color: #111; font-weight: 600; }
+  .iphone-frame { width: 402px; height: 874px; background: var(--bg-screen); border-radius: 52px; box-shadow: 0 0 0 11px #111, 0 30px 70px rgba(0,0,0,0.65); position: relative; overflow: hidden; display: flex; flex-direction: column; transition: background 0.3s; }
+  .status-bar { height: 62px; width: 100%; position: absolute; top: 0; left: 0; z-index: 50; display: flex; justify-content: space-between; padding: 18px 28px 0; pointer-events: none; color: var(--text-main); font-size: 14px; font-weight: 600; }
+  .dynamic-island { width: 126px; height: 37px; background: #000; border-radius: 20px; position: absolute; top: 13px; left: 50%; transform: translateX(-50%); }
+  .sticky-header { position: sticky; top: 0; z-index: 30; padding: 62px 16px 12px; background: var(--bg-glass); backdrop-filter: blur(18px); border-bottom: 1px solid rgba(0,0,0,0.05); }
+  .confirm-toast { background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 600; padding: 9px 12px; border-radius: 12px; margin-bottom: 10px; }
+  .promo-carousel { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 0 16px; }
+  .promo-carousel::-webkit-scrollbar { display: none; }
+  .promo-slide { min-width: 310px; height: 82px; border-radius: 16px; padding: 12px 14px; color: #FFF; display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; }
+  .promo-slide.s1 { background: linear-gradient(135deg, #2C2420, #524138); }
+  .promo-slide.s2 { background: linear-gradient(135deg, #184E44, #277365); }
+  .promo-tag { font-size: 10px; text-transform: uppercase; background: rgba(255,255,255,0.2); padding: 3px 8px; border-radius: 6px; width: fit-content; font-weight: 600; }
+  .promo-title { font-size: 13.5px; font-weight: 600; }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .section-head h1 { font-size: 19px; font-weight: 700; color: var(--text-main); }
+  .section-head span { font-size: 12px; color: var(--text-sub); }
+
+
+ 
+  .scroll-area { flex: 1; overflow-y: auto; padding: 12px 16px 120px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: none; }
+  .scroll-area::-webkit-scrollbar { display: none; }
+  .service-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 20px; padding: 14px; box-shadow: var(--card-shadow); transition: all 0.25s ease; }
+  .service-card.in-cart { background: var(--card-pressed-bg); box-shadow: var(--card-pressed-shadow); border: 1.5px solid var(--accent); transform: scale(0.992); }
+  .card-top { display: flex; gap: 12px; align-items: flex-start; }
+  .service-thumb { width: 68px; height: 68px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; }
+  .service-info { flex: 1; }
+  .service-title { font-size: 15.5px; font-weight: 600; color: var(--text-main); margin-bottom: 3px; }
+  .service-desc { font-size: 12.5px; color: var(--text-sub); line-height: 1.35; margin-bottom: 8px; }
+  .service-meta { display: flex; align-items: center; gap: 8px; }
+  .service-price { font-size: 15px; font-weight: 700; color: var(--text-main); }
+  .service-duration { font-size: 12px; color: var(--text-sub); background: var(--chip-bg); padding: 2px 8px; border-radius: 6px; }
+  .select-trigger { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; }
+  .checkbox-btn { display: flex; align-items: center; gap: 10px; background: none; border: none; cursor: pointer; color: var(--text-main); font-size: 13.5px; font-weight: 600; }
+  .custom-box { width: 24px; height: 24px; border-radius: 8px; border: 2px solid #C5C0B8; display: flex; align-items: center; justify-content: center; background: var(--card-bg); }
+  .service-card.expanded .custom-box { border-color: var(--accent); }
+  .service-card.expanded .custom-box::after { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+  .service-card.in-cart .custom-box { background: var(--accent); border-color: var(--accent); }
+  .service-card.in-cart .custom-box::after { content: "✓"; color: #FFF; font-size: 14px; font-weight: 700; }
+  .status-pill { font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 8px; color: var(--text-sub); background: var(--chip-bg); }
+  .service-card.in-cart .status-pill { background: var(--accent); color: #FFF; }
+  .card-drawer { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(0,0,0,0.1); }
+  .service-card.expanded .card-drawer, .service-card.in-cart .card-drawer { display: block; }
+  .picker-label { font-size: 11.5px; font-weight: 600; color: var(--text-sub); margin-bottom: 6px; display: block; }
+  .chips-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 12px; }
+  .chip { height: 38px; padding: 0 13px; border-radius: 11px; border: 1px solid rgba(0,0,0,0.06); background: var(--chip-bg); color: var(--text-main); font-size: 13px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+  .chip.active { background: var(--chip-active); color: var(--chip-active-text); }
+  .btn-add-cart { width: 100%; height: 44px; border-radius: 13px; border: none; background: var(--accent); color: #FFF; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .service-card.in-cart .btn-add-cart { background: rgba(24, 78, 68, 0.12); color: var(--accent); }
+  .sticky-footer { position: absolute; bottom: 0; left: 0; width: 100%; padding: 12px 16px 34px; background: var(--bg-glass); backdrop-filter: blur(20px); border-top: 1px solid rgba(0,0,0,0.06); display: flex; justify-content: space-between; align-items: center; z-index: 40; }
+  .cart-summary { display: flex; align-items: center; gap: 10px; }
+  .cart-icon-wrap { width: 44px; height: 44px; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--card-border); display: flex; align-items: center; justify-content: center; position: relative; font-size: 18px; }
+  .cart-badge { position: absolute; top: -5px; right: -5px; background: var(--accent); color: #FFF; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .total-label { font-size: 11.5px; color: var(--text-sub); }
+  .total-sum { font-size: 17px; font-weight: 700; color: var(--text-main); display: block; }
+  .btn-submit { height: 48px; padding: 0 22px; border-radius: 14px; border: none; background: var(--accent); color: #FFF; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .home-indicator { width: 134px; height: 5px; background: var(--text-main); opacity: 0.25; border-radius: 3px; position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 60; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="active" onclick="setTheme('warm', this)">Тёплый премиум</button>
+    <button onclick="setTheme('minimal', this)">Контрастный минимализм</button>
+  </div>
+  <div class="iphone-frame">
+    <div class="status-bar"><span>12:15</span><div class="dynamic-island"></div><span>5G 100%</span></div>
+    <div class="sticky-header">
+      <div class="confirm-toast">✓ Ваша запись на 17.12 в 12:15 подтверждена</div>
+      <div class="promo-carousel">
+        <div class="promo-slide s1"><span class="promo-tag">Комбо-выгода −15%</span><div class="promo-title">Добавьте уход к основному визиту без ожидания</div></div>
+        <div class="promo-slide s2"><span class="promo-tag">Подарок от студии</span><div class="promo-title">Спа-массаж рук при выборе 2 доп. услуг</div></div>
+      </div>
+      <div class="section-head"><h1>Дополнительные услуги</h1><span>3 доступно</span></div>
+    </div>
+    <div class="scroll-area" id="cardsContainer"></div>
+    <div class="sticky-footer">
+      <div class="cart-summary">
+        <div class="cart-icon-wrap">🛍️<span class="cart-badge" id="cartCount">1</span></div>
+        <div><span class="total-label">Доп. услуги</span><span class="total-sum" id="cartTotal">5 800 ₽</span></div>
+      </div>
+      <button class="btn-submit" onclick="confirmBooking()">Подтвердить</button>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+
+  
+<script>
+  const services = [
+    { id: 1, title: "Manicure SPA Премиум", desc: "Глубокое увлажнение, пилинг с маслами ши и восстанавливающая маска", price: 5800, duration: "45 мин", emoji: "💅", bg: "#EFE6DC", dates: ["17 дек (Сегодня)", "18 дек", "19 дек"], times: ["13:30", "14:15", "16:00", "18:30"], selectedDate: 0, selectedTime: 1, state: "in-cart" },
+    { id: 2, title: "Архитектура и окрашивание бровей", desc: "Подбор формы по пропорциям лица и стойкое тонирование хной", price: 2900, duration: "30 мин", emoji: "✨", bg: "#E3ECE8", dates: ["17 дек (Сегодня)", "18 дек", "19 дек"], times: ["13:15", "15:00", "17:45"], selectedDate: 0, selectedTime: 0, state: "closed" },
+    { id: 3, title: "Парафинотерапия и массаж кистей", desc: "Тёплый косметический парафин для мгновенного смягчения кожи", price: 2300, duration: "25 мин", emoji: "🌿", bg: "#EAE6F0", dates: ["17 дек (Сегодня)", "18 дек", "20 дек"], times: ["13:15", "14:45", "16:30"], selectedDate: 0, selectedTime: 0, state: "expanded" }
+  ];
+
+  function render() {
+    const container = document.getElementById("cardsContainer");
+    container.innerHTML = "";
+    services.forEach(s => {
+      const card = document.createElement("div");
+      card.className = `service-card ${s.state === 'expanded' ? 'expanded' : ''} ${s.state === 'in-cart' ? 'in-cart' : ''}`;
+      const statusText = s.state === "in-cart" ? "✓ В корзине" : (s.state === "expanded" ? "Настройка времени" : "Не выбрано");
+      const checkboxLabel = s.state === "in-cart" ? "Услуга добавлена" : (s.state === "expanded" ? "Свернуть выбор" : "Выбрать услугу");
+      const btnText = s.state === "in-cart" ? "✓ Добавлено в корзину (убрать)" : "Добавить в корзину";
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="service-thumb" style="background:${s.bg}">${s.emoji}</div>
+          <div class="service-info">
+            <div class="service-title">${s.title}</div>
+            <div class="service-desc">${s.desc}</div>
+            <div class="service-meta">
+              <span class="service-price">${s.price.toLocaleString('ru-RU')} ₽</span>
+              <span class="service-duration">⏱ ${s.duration}</span>
+            </div>
+          </div>
+        </div>
+        <div class="select-trigger">
+          <button class="checkbox-btn" onclick="toggleCard(${s.id})"><span class="custom-box"></span><span>${checkboxLabel}</span></button>
+          <span class="status-pill">${statusText}</span>
+        </div>
+        <div class="card-drawer">
+          <span class="picker-label">Ближайшая дата:</span>
+          <div class="chips-row">${s.dates.map((d, i) => `<button class="chip ${s.selectedDate === i ? 'active' : ''}" onclick="selectDate(${s.id}, ${i})">${d}</button>`).join('')}</div>
+          <span class="picker-label">Свободное время:</span>
+          <div class="chips-row">${s.times.map((t, i) => `<button class="chip ${s.selectedTime === i ? 'active' : ''}" onclick="selectTime(${s.id}, ${i})">${t}</button>`).join('')}</div>
+          <button class="btn-add-cart" onclick="toggleCart(${s.id})">${btnText}</button>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+    const inCart = services.filter(s => s.state === "in-cart");
+    document.getElementById("cartCount").textContent = inCart.length;
+    document.getElementById("cartTotal").textContent = inCart.reduce((sum, s) => sum + s.price, 0).toLocaleString("ru-RU") + " ₽";
+  }
+
+  function toggleCard(id) { const s = services.find(x => x.id === id); s.state = (s.state === "closed") ? "expanded" : "closed"; render(); }
+  function selectDate(id, i) { services.find(x => x.id === id).selectedDate = i; render(); }
+  function selectTime(id, i) { services.find(x => x.id === id).selectedTime = i; render(); }
+  function toggleCart(id) { const s = services.find(x => x.id === id); s.state = (s.state === "in-cart") ? "expanded" : "in-cart"; render(); }
+  function setTheme(t, btn) { document.querySelectorAll(".toolbar button").forEach(b => b.classList.remove("active")); btn.classList.add("active"); document.body.classList.toggle("theme-minimal", t === "minimal"); }
+  function confirmBooking() {
+    const inCart = services.filter(s => s.state === "in-cart");
+    alert(inCart.length ? "Добавлено к записи:\n\n" + inCart.map(s => `• ${s.title} (${s.dates[s.selectedDate]}, ${s.times[s.selectedTime]})`).join("\n") : "Выберите хотя бы одну услугу.");
+  }
+  render();
+</script>
+</body>
+</html>
+
+
+
