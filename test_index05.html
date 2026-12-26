@@ -767,18 +767,34 @@
         // Превращаем случайные цифры (912 345...) в нейтральные нули (000 000...)
         return selectedCountryPlaceholder.replace(/\d/g, '0');
       },
-      dropdownContainer: document.querySelector('.widget-shell'),
-      geoIpLookup: function(callback) {
-        const navLang = (navigator.language || '').toLowerCase();
-        if (navLang.startsWith('az')) return callback('az');
-        if (navLang.startsWith('ru')) return callback('ru');
-        if (navLang.startsWith('tr')) return callback('tr');
+         dropdownContainer: document.querySelector('.widget-shell'),
+            geoIpLookup: function(callback) {
+        const primaryIpApi = "https://get.geojs.io/v1/ip/country.json";
+        const backupIpApi = "https://api.country.is/";
 
-        fetch("https://ipapi.co")
-          .then(res => res.json())
-          .then(data => callback(data.country_code || 'az'))
-          .catch(() => callback('az'));
+        // 1. Основной быстрый GeoIP (отдает {"country": "AZ"}, не дает 403)
+        fetch(primaryIpApi)
+          .then(res => res.ok ? res.json() : Promise.reject())
+          .then(data => {
+            if (data && data.country) return callback(data.country.toLowerCase());
+            return Promise.reject();
+          })
+          .catch(() => {
+            // 2. Резервный GeoIP на случай недоступности первого
+            return fetch(backupIpApi)
+              .then(res => res.ok ? res.json() : Promise.reject())
+              .then(data => {
+                if (data && data.country) return callback(data.country.toLowerCase());
+                return Promise.reject();
+              });
+          })
+          .catch(() => {
+            // 3. Офлайн-резерв: регион из настроек устройства или страна бизнеса из CONFIG
+            const region = (navigator.language || '').split('-')[1];
+            callback(region ? region.toLowerCase() : (CONFIG.defaultCountry || 'us'));
+          });
       },
+
       utilsScript: cdnBase + "js/utils.js"
     });
 
