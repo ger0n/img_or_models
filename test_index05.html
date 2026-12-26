@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Widget Prototype (GAS Ready)</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.8/css/intlTelInput.min.css" />
+   <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.8/js/intlTelInput.min.js" ></script>
+  <style>
+  /* === 1. ЦВЕТОВАЯ ПАЛИТРА И ПЕРЕМЕННЫЕ === */
+  :root {
+    --primary: #14433B;
+    --primary-hover: #0E312B;
+    --green-accent: #0e312b;
+    --bg-cream: #F6F3EE;
+    --card-bg: #FFFFFF;
+    --text-main: #16302B;
+    --text-muted: #6F767E;
+    --border: #E5E2DC;
+    --accent-gold: #D98A3C;
+    --radius-lg: 20px;
+    --radius-md: 14px;
+  }
+  .iti__flag {
+  background-image: url("https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.8/img/flags.png") !important;
+}
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  .iti__flag {
+    background-image: url("https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.8/img/flags@2x.png") !important;
+  }
+}
+
+
+  /* === 2. БАЗОВЫЙ СБРОС И МОБИЛЬНЫЙ ЭКРАН === */
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: #FFFFFF; /* Верхний статус-бар телефона сливается с белой шапкой */
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    min-height: 100dvh; /* Учитывает плашку Google Apps Script */
+    padding: 0;
+  }
+
+  /* Резиновый контейнер виджета (от 280px Sidebar до 430px смартфона) */
+  .widget-shell {
+    width: 100%;
+    min-width: 240px;
+    max-width: 430px;
+    min-height: 100dvh;
+    background: var(--bg-cream);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Рамка мобильного превью включается только на ПК (> 480px) */
+  @media (min-width: 480px) {
+    body {
+      background: #E5E7EB;
+      align-items: center;
+      padding: 16px;
+    }
+    .widget-shell {
+      min-height: min(780px, 92dvh);
+      max-height: 840px;
+      border-radius: 32px;
+      border: 6px solid #1F2421;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+      overflow: hidden;
+    }
+  }
+
+  /* Управление переключением экранов 1 и 2 */
+  .screen {
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+    width: 100%;
+    overflow-y: auto;
+  }
+  .screen.active { display: flex; }
+
+   /* === 3. БЕЛАЯ ВЕРХНЯЯ СЕКЦИЯ (ШАПКА ПО ЦЕНТРУ + КАРУСЕЛЬ) === */
+  .top-white-zone {
+    background: #FFFFFF;
+    /* Первое значение (36px) — отступ сверху от края экрана / плашки Google. Меняйте его (например, 28px или 44px) */
+    padding: max(36px, calc(env(safe-area-inset-top) + 20px)) clamp(12px, 4vw, 18px) clamp(14px, 3.5vw, 18px);
+    border-bottom-left-radius: clamp(22px, 6vw, 28px);
+    border-bottom-right-radius: clamp(22px, 6vw, 28px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+  }
+
+
+  /* Центрированный логотип и название компании */
+  .header-centered {
+    
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .header-logo {
+    width: clamp(38px, 11vw, 48px);
+    height: clamp(38px, 11vw, 48px);
+    object-fit: contain;
+    border-radius: 12px;
+    margin-bottom: 5px;
+    margin-top: 12;
+  }
+  .header-title {
+    font-size: clamp(15px, 4.2vw, 17px);
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+  }
+  .header-sub {
+    font-size: clamp(11px, 3.1vw, 12px);
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* === 4. КАРУСЕЛЬ СЛАЙДОВ 408x204 (2:1), ОПУЩЕННАЯ НИЖЕ ШАПКИ === */
+  .carousel-wrap {
+    width: 100%;
+    max-width: 408px;
+    margin: clamp(14px, 4.5vw, 22px) auto 0;
+    user-select: none;
+    touch-action: pan-y;
+  }
+
+  .slide-card {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 1;
+    border-radius: clamp(16px, 4.5vw, 20px);
+    background-color: #F5B027;
+    overflow: hidden;
+    padding: clamp(12px, 3.2vw, 16px) clamp(12px, 3.5vw, 16px) clamp(28px, 7.5vw, 34px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .slide-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: right center;
+    z-index: 1;
+  }
+
+  /* Текст строго в левой половине (50%), правая половина открыта под фото */
+  .slide-content {
+    position: relative;
+    z-index: 2;
+    max-width: 50%;
+  }
+
+  .slide-badge {
+    display: inline-block;
+    background: #FCE8EC;
+    color: #C93B5B;
+    font-size: clamp(9px, 2.4vw, 10px);
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-bottom: 5px;
+  }
+
+  .slide-title {
+    font-size: clamp(12px, 3.5vw, 14.5px);
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2; /* Стандартное свойство для совместимости */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .slide-desc {
+    font-size: clamp(10px, 2.8vw, 11.5px);
+    color: #2D3D38;
+    margin-top: 3px;
+    line-height: 1.25;
+    font-weight: 500;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2; /* Стандартное свойство для совместимости */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* === 5. ВОДЯНОЙ ЗНАК СНИЗУ-СЛЕВА (2 СОСТОЯНИЯ, БЕЗ СТРЕЛКИ) === */
+  .watermark-box {
+    position: absolute;
+    left: clamp(10px, 3vw, 14px);
+    bottom: clamp(8px, 2.2vw, 10px);
+    z-index: 3;
+    border-radius: 6px;
+    transition: transform 0.2s, opacity 0.2s;
+  }
+  .watermark-box img {
+    width: clamp(20px, 6vw, 26px);
+    height: clamp(20px, 6vw, 26px);
+    object-fit: contain;
+    display: block;
+  }
+  .watermark-box.wm-static { opacity: 0.45; pointer-events: none; }
+  .watermark-box.wm-clickable { opacity: 0.92; cursor: pointer; }
+  .watermark-box.wm-clickable:hover { transform: scale(1.08); opacity: 1; }
+
+  /* === 6. НИЖНИЙ ПРОГРЕСС-БАР ПОД КАРУСЕЛЬЮ === */
+  .progress-bar-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 0 2px;
+  }
+  .prog-track {
+    flex: 1;
+    height: 2px;
+    background: #DCE2DF;
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--green-accent);
+    border-radius: 4px;
+  }
+
+    /* === 7. НИЖНЯЯ ФОРМА НА КРЕМОВОМ ФОНЕ (ИМЯ + ТЕЛЕФОН С ФЛАГОМ) === */
+  .form-area {
+    flex: 1;
+    padding: 44px clamp(14px, 4vw, 18px) clamp(16px, 4.5vw, 22px);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start; /* Кнопка встает сразу под полями без пустой дыры */
+    gap: 20px;
+  }
+
+
+  .input-group { margin-bottom: clamp(10px, 3vw, 14px); }
+  .input-label {
+    display: block;
+    font-size: clamp(11px, 3.1vw, 12px);
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .input-field {
+    width: 100%;
+    padding: clamp(11px, 3.2vw, 13px) clamp(12px, 3.5vw, 15px);
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--border);
+    background: #FFFFFF;
+    font-size: clamp(13px, 3.8vw, 14px);
+    color: var(--text-main);
+    outline: none;
+    transition: border 0.2s;
+  }
+  .input-field:focus { border-color: var(--primary); }
+
+  /* Выпадающий флаг страны слева от номера */
+   /* === АДАПТАЦИЯ INTL-TEL-INPUT (v17.0.8) ПОД ДИЗАЙН И УЗКИЕ ЭКРАНЫ === */
+  .iti {
+    width: 100%;
+    display: block;
+  }
+
+  /* Левый бокс с флагом в едином кремовом стиле */
+  .iti__selected-flag {
+    background: #EFECE6 !important;
+    border-top-left-radius: var(--radius-md);
+    border-bottom-left-radius: var(--radius-md);
+    padding: 0 8px 0 12px !important;
+  }
+
+    /* Отодвигаем текст номера правее от бокса с флагом */
+  .iti input[type=tel] {
+    padding-left: 62px !important;
+  }
+
+
+  /* Выпадающий список стран не вылезает за ширину виджета */
+  .iti__country-list {
+    max-width: calc(100vw - 28px) !important;
+    width: 260px !important;
+    border-radius: 14px !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.14) !important;
+    font-size: 13px !important;
+  }
+
+    .btn-primary {
+    width: 100%;
+    padding: clamp(13px, 3.6vw, 15px);
+    border-radius: var(--radius-md);
+    border: none;
+    background: var(--primary);
+    color: #FFFFFF;
+    font-size: clamp(14px, 4vw, 15px);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+
+  /* Приглушенное состояние кнопки до заполнения обоих полей */
+  .btn-primary.btn-muted,
+  .btn-primary.btn-muted:hover {
+    background: #9EB3AE;
+    cursor: pointer;
+  }
+
+
+    /* Адаптация Экрана 1 для узких экранов и Google Workspace Sidebar (280–330px) */
+  @media (max-width: 330px) {
+    .slide-card {
+      aspect-ratio: 16 / 9;
+      padding: 10px 12px 26px;
+    }
+    .slide-bg {
+      background-position: 88% center; /* Сдвигаем фото правее, чтобы лицо не перекрывалось */
+    }
+    .slide-content {
+      max-width: 52%; /* Не заходим на правую фото-зону */
+    }
+    .slide-title {
+      font-size: 11px;
+    }
+    .slide-desc {
+      font-size: 9.5px;
+    }
+   .phone-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+  .phone-row .input-field {
+    flex: 1;
+    min-width: 0; /* Запрещает инпуту телефона распирать контейнер вправо */
+  }
+  }
+
+
+  /* === 8. СТИЛИ ЭКРАНА 2 (КАТАЛОГ УСЛУГ, КАЛЕНДАРЬ И КОРЗИНА) === */
+  .top-nav {
+    padding: 14px 16px; background: var(--bg-cream); display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;
+  }
+  .back-btn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: #fff; cursor: pointer; font-size: 16px; flex-shrink: 0; }
+  .nav-title { font-size: 15px; font-weight: 700; color: var(--text-main); }
+  .nav-sub { font-size: 11px; color: var(--text-muted); }
+
+  .services-scroll { padding: 14px 14px 100px; display: flex; flex-direction: column; gap: 12px; }
+  .section-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }
+
+  .srv-card {
+    background: var(--card-bg); border-radius: var(--radius-lg); padding: 14px;
+    border: 1.5px solid transparent; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+  }
+  .srv-card.selected { border-color: var(--primary); background: #FBFDFC; }
+  .srv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .srv-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; display: inline-block; margin-bottom: 4px; }
+  .badge-pkg { background: #E6F0EE; color: var(--primary); }
+  .badge-promo { background: #FEF0E1; color: var(--accent-gold); }
+  .badge-consult { background: #EEF2FF; color: #3B5BDB; }
+
+  .srv-name { font-size: 14px; font-weight: 700; color: var(--text-main); }
+  .srv-desc { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.3; }
+  .srv-meta { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--primary); }
+  .srv-meta span { font-weight: 400; color: var(--text-muted); font-size: 12px; }
+
+  .check-btn {
+    padding: 7px 11px; border-radius: 10px; border: 1.5px solid var(--border);
+    background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .srv-card.selected .check-btn { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .scheduler-box { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+  .date-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .date-chip {
+    padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border); background: #fff;
+    font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; text-align: center;
+  }
+  .date-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .date-chip.cal-open { background: #EFECE6; border-color: transparent; }
+
+  .month-grid-wrap { margin-top: 8px; background: var(--bg-cream); padding: 10px; border-radius: 12px; display: none; }
+  .month-grid-wrap.open { display: block; }
+  .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-top: 6px; }
+  .day-cell { padding: 6px 0; font-size: 11px; border-radius: 8px; cursor: pointer; background: #fff; font-weight: 600; }
+  .day-cell.disabled { opacity: 0.35; pointer-events: none; background: transparent; }
+  .day-cell.active { background: var(--primary); color: #fff; }
+
+  .period-tabs { display: flex; gap: 6px; margin: 10px 0 8px; }
+  .p-tab {
+    flex: 1; padding: 5px; font-size: 11px; font-weight: 600; border-radius: 8px;
+    border: 1px solid var(--border); background: #fff; cursor: pointer; text-align: center;
+  }
+  .p-tab.active { background: #E6F0EE; color: var(--primary); border-color: var(--primary); }
+
+  .slots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 115px; overflow-y: auto; }
+  .slots-grid.promo-mode { grid-template-columns: repeat(4, 1fr); max-height: none; }
+  .slot-btn {
+    padding: 8px 4px; border-radius: 9px; border: 1px solid var(--border); background: #fff;
+    font-size: 11px; font-weight: 600; cursor: pointer; text-align: center;
+  }
+  .slot-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Адаптация сетки слотов Экрана 2 для узкого Sidebar (280-320px) */
+  @media (max-width: 320px) {
+    .slots-grid { grid-template-columns: repeat(2, 1fr); }
+    .slots-grid.promo-mode { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  .bottom-cart {
+    position: sticky; bottom: 0; left: 0; right: 0; background: var(--primary); color: #fff;
+    padding: 14px 16px; display: none; justify-content: space-between; align-items: center;
+    border-top-left-radius: 20px; border-top-right-radius: 20px; z-index: 20;
+  }
+  .bottom-cart.visible { display: flex; }
+  .cart-sum { font-size: 15px; font-weight: 700; }
+  .cart-info { font-size: 11px; opacity: 0.85; }
+  .btn-confirm {
+    background: #fff; color: var(--primary); border: none; padding: 10px 16px;
+    border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer;
+  }
+
+     /* === INLINE-ВАЛИДАЦИЯ ПОЛЕЙ (ВАРИАНТ А) === */
+  .input-field.input-error {
+    border-color: #DC2626 !important;
+    background: #FEF2F2 !important;
+    animation: fieldShake 0.32s ease;
+  }
+
+  .error-hint {
+    display: none;
+    font-size: 11px;
+    font-weight: 600;
+    color: #DC2626;
+    margin-top: 5px;
+  }
+  .error-hint.visible { display: block; }
+
+  @keyframes fieldShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  /* === SWAL.FIRE СТРОГО ПО ШИРИНЕ ВИДЖЕТА === */
+  .widget-shell .swal2-container {
+    position: absolute !important;
+    inset: 0 !important;
+    padding: 14px !important;
+  }
+  .swal2-popup.widget-swal {
+    width: 100% !important;
+    max-width: none !important;
+    border-radius: 20px !important;
+    padding: 18px 16px !important;
+    font-size: 13px !important;
+    background: #FFFFFF !important;
+    color: var(--text-main) !important;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.18) !important;
+  }
+  .swal2-title {
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    color: var(--text-main) !important;
+  }
+  .swal2-confirm.widget-swal-btn {
+    background: var(--primary) !important;
+    border-radius: 12px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    padding: 11px 24px !important;
+    box-shadow: none !important;
+  }
+
+
+
+</style>
+
+
+
+
+</head>
+<body>
+
+<div class="widget-shell">
+  
+  <!-- ЭКРАН 1: Шапка + Stories (5 сек) + Контакты -->
+   <!-- ==================== ЭКРАН 1: ГЛАВНЫЙ ==================== -->
+  <div id="screen-1" class="screen active">
+
+    <!-- Белая верхняя секция: Центрированная шапка + Карусель 408x204 -->
+    <div class="top-white-zone">
+      <!-- 1. Шапка по центру (без переключателя языка) -->
+      <div class="header-centered">
+        <img id="brandLogo" class="header-logo" src="" alt="Logo" onerror="this.style.display='none'">
+        <div class="header-title">Клиника Доктора Алиева</div>
+        <div class="header-sub">Стоматология и ортопедия • Баку</div>
+      </div>
+
+      <!-- 2. Карусель слайдов 2:1 (опущена ниже от шапки) -->
+      <div class="carousel-wrap">
+        <div class="slide-card" id="slideCard">
+          <!-- Фоновая картинка слайда -->
+          <div class="slide-bg" id="slideBg"></div>
+
+          <!-- Текст строго в левой половине (50%), справа остается фото -->
+          <div class="slide-content">
+            <div class="slide-badge" id="slideBadge">-10%</div>
+            <div class="slide-title" id="slideTitle"></div>
+            <div class="slide-desc" id="slideDesc"></div>
+          </div>
+
+          <!-- Водяной знак снизу-слева (2 состояния: кликабельный / без клика, без стрелки) -->
+          <div class="watermark-box" id="watermarkBox" onclick="onWatermarkClick(event)">
+            <img id="watermarkImg" src="" alt="WM" onerror="this.style.display='none'">
+          </div>
+        </div>
+
+        <!-- Нижний прогресс-бар (анимируется на 5 сек) -->
+        <div class="progress-bar-row" id="progressRow"></div>
+      </div>
+    </div>
+
+       <!-- Кремовая нижняя секция: Поля ввода клиента + Кнопка перехода -->
+    <div class="form-area">
+      <div>
+        <div class="input-group">
+          <label class="input-label">Ваше имя</label>
+          <input type="text" id="clientName" class="input-field" placeholder="Введите ваше имя" value="">
+          <div class="error-hint" id="nameError">Пожалуйста, укажите ваше имя</div>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Номер телефона</label>
+          <input type="tel" id="clientPhone" class="input-field" value="">
+          <div class="error-hint" id="phoneError">Пожалуйста, укажите корректный номер телефона</div>
+        </div>
+      </div>
+
+      <!-- Кнопка перехода на Экран 2 (приглушена до заполнения обоих полей) -->
+      <button class="btn-primary btn-muted" id="btnGoServices" onclick="goToServices()">Выбрать услуги →</button>
+    </div>
+
+  </div>
+  <!-- ==================== КОНЕЦ ЭКРАНА 1 ==================== -->
+
+
+
+  <!-- ЭКРАН 2: 3 типа услуг и логика слотов -->
+  <div id="screen-2" class="screen">
+    <div class="top-nav">
+      <button class="back-btn" onclick="goBack()">←</button>
+      <div>
+        <div class="nav-title">Выбор услуг и времени</div>
+        <div class="nav-sub" id="userGreeting">Клиент: Анна</div>
+      </div>
+    </div>
+
+    <div class="services-scroll" id="servicesContainer"></div>
+
+    <div class="bottom-cart" id="bottomCart">
+      <div>
+        <div class="cart-sum" id="cartTotal">0 ₽</div>
+        <div class="cart-info" id="cartDetails">0 услуг • 0 мин</div>
+      </div>
+      <button class="btn-confirm" onclick="submitBooking()">Подтвердить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* === 1. КОНФИГУРАЦИЯ ШАПКИ, ВОДЯНОГО ЗНАКА И СЛАЙДОВ (КАК В ОБРАЗЦЕ 02) === */
+ 
+  /* === 1. НАСТРОЙКИ КАРТИНОК И СЛАЙДОВ === */
+  const CONFIG = {
+    logoUrl: "amo.png",
+    watermark: {
+      url: "amo.png",
+      clickable: true,
+      actionUrl: "https://google.com"
+    },
+    slides: new Array(
+      {
+        badge: "-10%",
+        title: "MƏHDUD GÜNLƏR! Cərrah-ortoped qəbulu",
+        desc: "Ödənişsiz konsultasiya və müalicəyə xüsusi endirim.",
+        bgColor: "#29A86B",
+        bgUrl: "rek.png"
+      },
+      {
+        badge: "PAKET 1+1",
+        title: "Dişlərin təmizlənməsi + Ağardılma",
+        desc: "İki prosedur bir gündə xüsusi qiymətlə.",
+        bgColor: "#F5B027",
+        bgUrl: "rek.png"
+      },
+      {
+        badge: "ONLAYN",
+        title: "Müayinəyə yazılın",
+        desc: "Həkim baxışından sonra dəqiq qiymət təyin edilir.",
+        bgColor: "#FF4D6D",
+        bgUrl: ""
+      }
+    )
+  };
+
+  /* === 2. ПЕРЕМЕННЫЕ СЛАЙДЕРА И ТЕЛЕФОНА === */
+  const SLIDE_DURATION = 5000;
+  let currentSlide = 0;
+  let elapsed = 0;
+  let lastFrameTime = null;
+  let isPaused = false;
+  let resumeTimeout = null;
+  let rafId = null;
+  let iti = null;
+
+  /* === 3. ИНИЦИАЛИЗАЦИЯ ЭКРАНА 1 === */
+  function initWidget() {
+    document.getElementById('brandLogo').src = CONFIG.logoUrl;
+
+    const wmBox = document.getElementById('watermarkBox');
+    document.getElementById('watermarkImg').src = CONFIG.watermark.url;
+    wmBox.className = CONFIG.watermark.clickable
+      ? 'watermark-box wm-clickable'
+      : 'watermark-box wm-static';
+
+    setupTouchAndClick();
+    setupPhoneAndValidation();
+    switchSlide(0);
+    rafId = requestAnimationFrame(tickProgress);
+  }
+
+  /* === 4. ЛОГИКА КАРУСЕЛИ (5 СЕК + ПАУЗА 2 СЕК + СВАЙПЫ) === */
+  function switchSlide(index) {
+    const total = CONFIG.slides.length;
+    currentSlide = (index + total) % total;
+    elapsed = 0;
+    lastFrameTime = performance.now();
+    isPaused = false;
+    clearTimeout(resumeTimeout);
+
+    const item = CONFIG.slides[currentSlide];
+    document.getElementById('slideBadge').textContent = item.badge;
+    document.getElementById('slideTitle').textContent = item.title;
+    document.getElementById('slideDesc').textContent = item.desc;
+
+    const cardEl = document.getElementById('slideCard');
+    const bgEl = document.getElementById('slideBg');
+    cardEl.style.backgroundColor = item.bgColor || "#F5B027";
+
+    if (item.bgUrl && item.bgUrl.trim() !== "") {
+      bgEl.style.backgroundImage = "url('" + item.bgUrl + "')";
+    } else {
+      bgEl.style.backgroundImage = "none";
+    }
+
+    const row = document.getElementById('progressRow');
+    row.innerHTML = CONFIG.slides.map((_, i) => {
+      const w = i < currentSlide ? '100%' : '0%';
+      return '<div class="prog-track" onclick="switchSlide(' + i + ')"><div class="prog-fill" id="pfill-' + i + '" style="width:' + w + '"></div></div>';
+    }).join('');
+  }
+
+  function tickProgress(now) {
+    if (!lastFrameTime) lastFrameTime = now;
+    const delta = now - lastFrameTime;
+    lastFrameTime = now;
+
+    if (!isPaused) {
+      elapsed += delta;
+      const pct = Math.min((elapsed / SLIDE_DURATION) * 100, 100);
+      const fill = document.getElementById('pfill-' + currentSlide);
+      if (fill) fill.style.width = pct + '%';
+
+      if (elapsed >= SLIDE_DURATION) {
+        switchSlide(currentSlide + 1);
+      }
+    }
+    rafId = requestAnimationFrame(tickProgress);
+  }
+
+  function pauseForTwoSeconds() {
+    isPaused = true;
+    clearTimeout(resumeTimeout);
+    resumeTimeout = setTimeout(() => {
+      lastFrameTime = performance.now();
+      isPaused = false;
+    }, 2000);
+  }
+
+  function setupTouchAndClick() {
+    const card = document.getElementById('slideCard');
+    let startX = 0;
+    let isDown = false;
+
+    card.addEventListener('dragstart', (e) => e.preventDefault());
+
+    card.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#watermarkBox')) return;
+      startX = e.clientX;
+      isDown = true;
+    });
+
+    card.addEventListener('pointerup', (e) => {
+      if (!isDown) return;
+      isDown = false;
+      const diffX = e.clientX - startX;
+
+      if (Math.abs(diffX) > 30) {
+        if (diffX < 0) switchSlide(currentSlide + 1);
+        else switchSlide(currentSlide - 1);
+      } else {
+        pauseForTwoSeconds();
+      }
+    });
+
+    card.addEventListener('pointercancel', () => {
+      isDown = false;
+    });
+  }
+
+  function onWatermarkClick(e) {
+    e.stopPropagation();
+    if (CONFIG.watermark.clickable && CONFIG.watermark.actionUrl) {
+      window.open(CONFIG.watermark.actionUrl, '_blank');
+    }
+  }
+
+  /* === 5. INTL-TEL-INPUT И ЖИВАЯ АКТИВНОСТЬ КНОПКИ === */
+  function setupPhoneAndValidation() {
+    const nameEl = document.getElementById('clientName');
+    const phoneEl = document.getElementById('clientPhone');
+    const cdnBase = "https://cdnjs.cloudflare.com/ajax/libs/" + "intl-tel-input/17.0.8/";
+
+      iti = window.intlTelInput(phoneEl, {
+      initialCountry: "auto",
+      nationalMode: true,
+      formatOnDisplay: true,
+      customPlaceholder: function(selectedCountryPlaceholder) {
+        // Превращаем случайные цифры (912 345...) в нейтральные нули (000 000...)
+        return selectedCountryPlaceholder.replace(/\d/g, '0');
+      },
+      dropdownContainer: document.querySelector('.widget-shell'),
+      geoIpLookup: function(callback) {
+        const navLang = (navigator.language || '').toLowerCase();
+        if (navLang.startsWith('az')) return callback('az');
+        if (navLang.startsWith('ru')) return callback('ru');
+        if (navLang.startsWith('tr')) return callback('tr');
+
+        fetch("https://ipapi.co")
+          .then(res => res.json())
+          .then(data => callback(data.country_code || 'az'))
+          .catch(() => callback('az'));
+      },
+      utilsScript: cdnBase + "js/utils.js"
+    });
+
+
+    nameEl.addEventListener('input', () => {
+      nameEl.value = nameEl.value.replace(/[^\p{L}\s-]/gu, '');
+      nameEl.classList.remove('input-error');
+      document.getElementById('nameError').classList.remove('visible');
+      updateNextButtonState();
+    });
+
+    phoneEl.addEventListener('input', () => {
+      phoneEl.value = phoneEl.value.replace(/[^\d\s()-]/g, '');
+      phoneEl.classList.remove('input-error');
+      document.getElementById('phoneError').classList.remove('visible');
+      updateNextButtonState();
+    });
+
+    phoneEl.addEventListener('countrychange', () => {
+      phoneEl.classList.remove('input-error');
+      document.getElementById('phoneError').classList.remove('visible');
+      updateNextButtonState();
+    });
+  }
+
+  function updateNextButtonState() {
+    const name = document.getElementById('clientName').value.trim();
+    const isNameOk = name.length >= 1;
+    const isPhoneOk = iti ? iti.isValidNumber() : false;
+
+    const btn = document.getElementById('btnGoServices');
+    if (isNameOk && isPhoneOk) {
+      btn.classList.remove('btn-muted');
+    } else {
+      btn.classList.add('btn-muted');
+    }
+  }
+
+  /* === 6. ПЕРЕХОД НА ЭКРАН 2 === */
+  function goToServices() {
+    const nameEl = document.getElementById('clientName');
+    const phoneEl = document.getElementById('clientPhone');
+    const name = nameEl.value.trim();
+    const isPhoneOk = iti ? iti.isValidNumber() : false;
+
+    let hasError = false;
+
+    if (name.length < 1) {
+      nameEl.classList.add('input-error');
+      document.getElementById('nameError').classList.add('visible');
+      hasError = true;
+    }
+
+    if (!isPhoneOk) {
+      phoneEl.classList.add('input-error');
+      document.getElementById('phoneError').classList.add('visible');
+      hasError = true;
+    }
+
+    if (hasError) return;
+
+    const fullE164Phone = iti.getNumber();
+    document.getElementById('userGreeting').textContent = name + " • " + fullE164Phone;
+
+    document.getElementById('screen-1').classList.remove('active');
+    document.getElementById('screen-2').classList.add('active');
+    renderServices();
+  }
+
+    /* === МАССИВ УСЛУГ ДЛЯ ЭКРАНА 2 === */
+  const SERVICES = new Array(
+    {
+      id: "srv_1",
+      type: "package",
+      name: "Ультразвуковая чистка зубов",
+      desc: "Удаление налета и полировка",
+      price: 3500,
+      duration: 40
+    },
+    {
+      id: "srv_2",
+      type: "package",
+      name: "Лечение кариеса (1 зуб)",
+      desc: "Световая пломба + анестезия",
+      price: 4500,
+      duration: 50
+    },
+    {
+      id: "srv_promo_1",
+      type: "promo",
+      name: "Прием топ-ортопеда (Акция)",
+      desc: "Спецприем по расписанию врача",
+      price: 2900,
+      duration: 45,
+      allowedDays: new Array(26, 28, 30),
+      fixedSlots: new Array("10:30", "14:15", "16:00", "18:20")
+    },
+    {
+      id: "srv_consult",
+      type: "consult",
+      name: "Первичный осмотр и диагностика",
+      desc: "Точная стоимость и длительность после осмотра врача",
+      price: 0,
+      priceText: "После осмотра",
+      duration: 30
+    }
+  );
+ 
+
+  function goBack() {
+    document.getElementById('screen-2').classList.remove('active');
+    document.getElementById('screen-1').classList.add('active');
+  }
+
+
+     // Новая архитектура состояний:
+  // expandedId — какая карточка сейчас открыта (editing)
+  // draft — черновик выбора внутри открытой карточки { date, period, slot, showCal }
+  // cart — подтвержденные услуги в корзине { [id]: { date, period, slot } }
+  let expandedId = null;
+  let draft = null;
+  let cart = {};
+
+  function openService(id) {
+    const srv = SERVICES.find(s => s.id === id);
+    expandedId = id;
+
+    // Если услуга уже была в корзине ("Изменить") — загружаем её данные
+    if (cart[id]) {
+      draft = {
+        date: cart[id].date,
+        period: cart[id].period,
+        slot: cart[id].slot,
+        showCal: false
+      };
+    } else {
+      draft = {
+        date: srv.type === 'promo' ? srv.allowedDays[0] : 25,
+        period: 'morning',
+        slot: null,
+        showCal: false
+      };
+    }
+    renderServices();
+  }
+
+  function closeEditor() {
+    expandedId = null;
+    draft = null;
+    renderServices();
+  }
+
+  function confirmToCart(id) {
+    if (!draft || !draft.slot) return;
+    cart[id] = {
+      date: draft.date,
+      period: draft.period,
+      slot: draft.slot
+    };
+    expandedId = null;
+    draft = null;
+    renderServices();
+  }
+
+  function removeFromCart(id) {
+    delete cart[id];
+    if (expandedId === id) {
+      expandedId = null;
+      draft = null;
+    }
+    renderServices();
+  }
+
+  function generateFreeSlots(duration, period) {
+    let startH = 9, endH = 13;
+    if (period === 'day') { startH = 13; endH = 17; }
+    if (period === 'evening') { startH = 17; endH = 21; }
+
+    const slots = new Array();
+    for (let mins = startH * 60; mins + duration <= endH * 60; mins += 30) {
+      const h1 = String(Math.floor(mins / 60)).padStart(2, '0');
+      const m1 = String(mins % 60).padStart(2, '0');
+      const endMins = mins + duration;
+      const h2 = String(Math.floor(endMins / 60)).padStart(2, '0');
+      const m2 = String(endMins % 60).padStart(2, '0');
+      slots.push(h1 + ":" + m1 + "–" + h2 + ":" + m2);
+    }
+    return slots;
+  }
+
+  function renderServices() {
+    const container = document.getElementById('servicesContainer');
+    let html = '<div class="section-tag">Выберите одну или несколько услуг</div>';
+
+    SERVICES.forEach(s => {
+      const isEditing = (expandedId === s.id);
+      const inCart = Boolean(cart[s.id]);
+
+      let badge = '<span class="srv-badge badge-pkg">Стандартная услуга</span>';
+      if (s.type === 'consult') badge = '<span class="srv-badge badge-consult">Диагностика</span>';
+      if (s.type === 'promo') badge = '<span class="srv-badge badge-promo">Акция • спец-дни</span>';
+
+      const priceLabel = s.priceText ? s.priceText : (s.price.toLocaleString() + ' ₽');
+
+      // Правая кнопка в шапке карточки (состояния: closed / editing / inCart)
+      let topRightBtn = '';
+      if (isEditing) {
+        topRightBtn = `<button class="check-btn" onclick="closeEditor()">Свернуть ▴</button>`;
+      } else if (inCart) {
+        topRightBtn = `<button class="check-btn" style="background:#FEF2F2;color:#DC2626;border-color:#FECACA;" onclick="removeFromCart('${s.id}')">✕</button>`;
+      } else {
+        topRightBtn = `<button class="check-btn" onclick="openService('${s.id}')">+ Выбрать</button>`;
+      }
+
+      // Состояние 3 (inCart): компактная свернутая плашка с выбранной датой и временем
+      let savedStripHtml = '';
+      if (inCart && !isEditing) {
+        const saved = cart[s.id];
+        savedStripHtml = `
+          <div style="margin-top:10px;padding:9px 12px;background:#E6F0EE;border-radius:10px;display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12px;font-weight:700;color:var(--primary);">📅 ${saved.date} дек • ${saved.slot}</span>
+            <span style="font-size:12px;font-weight:600;color:var(--primary);text-decoration:underline;cursor:pointer;" onclick="openService('${s.id}')">Изменить</span>
+          </div>`;
+      }
+
+      // Состояние 2 (editing): раскрытый календарь (Весь месяц + Утро/День/Вечер) и кнопка "Добавить в корзину"
+      let schedulerHtml = '';
+      if (isEditing && draft) {
+        let calendarBody = '';
+
+        if (s.type === 'promo') {
+          calendarBody = `
+            <div class="srv-desc" style="margin-bottom:6px;">Разрешенные дни по акции:</div>
+            <div class="date-strip">
+              ${s.allowedDays.map(d => `<div class="date-chip ${draft.date === d ? 'active' : ''}" onclick="setDraftDate(${d})">${d} дек</div>`).join('')}
+            </div>
+            <div class="srv-desc" style="margin:8px 0 6px;">Свободные окна (${s.fixedSlots.length} шт):</div>
+            <div class="slots-grid promo-mode">
+              ${s.fixedSlots.map(sl => `<div class="slot-btn ${draft.slot === sl ? 'active' : ''}" onclick="setDraftSlot('${sl}')">${sl}</div>`).join('')}
+            </div>`;
+        } else {
+          const slots = generateFreeSlots(s.duration, draft.period);
+          const quickDays = new Array(25, 26, 27);
+          let calCells = '';
+          for (let d = 1; d <= 31; d++) {
+            const dis = d < 25 ? 'disabled' : '';
+            const act = d === draft.date ? 'active' : '';
+            calCells += `<div class="day-cell ${dis} ${act}" onclick="setDraftDate(${d})">${d}</div>`;
+          }
+
+          calendarBody = `
+            <div class="date-strip">
+              ${quickDays.map(d => `<div class="date-chip ${draft.date === d ? 'active' : ''}" onclick="setDraftDate(${d})">${d} дек</div>`).join('')}
+              <div class="date-chip cal-open" onclick="toggleDraftCal()">Весь месяц ▾</div>
+            </div>
+            <div class="month-grid-wrap ${draft.showCal ? 'open' : ''}">
+              <div style="font-size:11px;font-weight:700;">Декабрь 2026</div>
+              <div class="month-grid">${calCells}</div>
+            </div>
+            <div class="period-tabs">
+              <div class="p-tab ${draft.period === 'morning' ? 'active' : ''}" onclick="setDraftPeriod('morning')">Утро</div>
+              <div class="p-tab ${draft.period === 'day' ? 'active' : ''}" onclick="setDraftPeriod('day')">День</div>
+              <div class="p-tab ${draft.period === 'evening' ? 'active' : ''}" onclick="setDraftPeriod('evening')">Вечер</div>
+            </div>
+            <div class="slots-grid">
+              ${slots.map(sl => `<div class="slot-btn ${draft.slot === sl ? 'active' : ''}" onclick="setDraftSlot('${sl}')">${sl}</div>`).join('')}
+            </div>`;
+        }
+
+        // Кнопка "Добавить в корзину" (серая пока не выбрано время)
+        const hasSlot = Boolean(draft.slot);
+        const addBtnStyle = hasSlot
+          ? 'margin-top:12px;padding:12px;font-size:13px;background:var(--primary);color:#fff;cursor:pointer;'
+          : 'margin-top:12px;padding:12px;font-size:13px;background:#D1D5DB;color:#6B7280;cursor:not-allowed;';
+        const addBtnText = hasSlot
+          ? (inCart ? 'Сохранить (' + draft.slot + ')' : 'Добавить в корзину (' + draft.slot + ')')
+          : 'Добавить в корзину';
+
+        schedulerHtml = `
+          <div class="scheduler-box">
+            ${calendarBody}
+            <button class="btn-primary" style="${addBtnStyle}" ${hasSlot ? '' : 'disabled'} onclick="confirmToCart('${s.id}')">${addBtnText}</button>
+          </div>`;
+      }
+
+      html += `
+        <div class="srv-card ${(isEditing || inCart) ? 'selected' : ''}">
+          <div class="srv-head">
+            <div>
+              ${badge}
+              <div class="srv-name">${s.name}</div>
+              <div class="srv-desc">${s.desc}</div>
+              <div class="srv-meta">${priceLabel} <span>• ${s.duration} мин</span></div>
+            </div>
+            ${topRightBtn}
+          </div>
+          ${savedStripHtml}
+          ${schedulerHtml}
+        </div>`;
+    });
+
+    container.innerHTML = html;
+    updateCart();
+  }
+
+  function setDraftDate(d) { draft.date = d; draft.slot = null; renderServices(); }
+  function toggleDraftCal() { draft.showCal = !draft.showCal; renderServices(); }
+  function setDraftPeriod(p) { draft.period = p; draft.slot = null; renderServices(); }
+  function setDraftSlot(sl) { draft.slot = sl; renderServices(); }
+
+  function updateCart() {
+    const cartBar = document.getElementById('bottomCart');
+    const cartIds = Object.keys(cart);
+
+    // Нижняя корзина скрыта, пока не нажата "Добавить в корзину" хотя бы у 1 услуги
+    if (cartIds.length === 0) {
+      cartBar.classList.remove('visible');
+      return;
+    }
+    cartBar.classList.add('visible');
+
+    const chosen = SERVICES.filter(s => cart[s.id]);
+    const totalSum = chosen.reduce((acc, s) => acc + s.price, 0);
+    const totalMin = chosen.reduce((acc, s) => acc + s.duration, 0);
+    const hasConsult = chosen.some(s => s.type === 'consult');
+
+    let sumText = totalSum.toLocaleString() + " ₽";
+    if (hasConsult && totalSum > 0) sumText += " + осмотр";
+    if (hasConsult && totalSum === 0) sumText = "Цена после осмотра";
+
+    document.getElementById('cartTotal').textContent = sumText;
+    document.getElementById('cartDetails').textContent = "Записей: " + chosen.length + " • " + totalMin + " мин";
+  }
+
+  function submitBooking() {
+    const payload = new Array();
+    Object.keys(cart).forEach(id => {
+      payload.push({ serviceId: id, date: cart[id].date, slot: cart[id].slot });
+    });
+        showAlert('success', 'Запись оформлена!', 'Выбрано услуг: ' + payload.length);
+
+  }
+
+  initWidget();
+
+</script>
+</body>
+</html>
+
